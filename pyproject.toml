@@ -12,6 +12,7 @@ dependencies = [
   "dj-database-url>=2.3",
   "psycopg[binary]>=3.2",
   "drf-spectacular>=0.30.0",
+  "drf-spectacular-sidecar>=2026.10.1",
 ]
 
 [dependency-groups]

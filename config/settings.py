@@ -84,7 +84,7 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
 
 # --- API (issue #39). Kept in one block so it merges cleanly with other settings edits. ---
-INSTALLED_APPS += ["api", "drf_spectacular"]
+INSTALLED_APPS += ["api", "drf_spectacular", "drf_spectacular_sidecar"]
 REST_FRAMEWORK.update(
     {
         "EXCEPTION_HANDLER": "api.errors.exception_handler",
@@ -107,4 +107,8 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v[0-9]+",
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
+    # Self-host Swagger UI assets (no third-party CDN at runtime).
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+    "REDOC_DIST": "SIDECAR",
 }
