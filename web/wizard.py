@@ -8,7 +8,7 @@ from django.conf import settings
 
 from accounts import services as accounts
 from accounts.models import Profile
-from submissions import services
+from submissions import services, validation
 from submissions.models import Submission
 from submissions.states import EDITABLE, Actor, ActorType, State
 
@@ -124,4 +124,7 @@ def submit(s: Submission, user, request_id: str = "") -> Submission:
     actor = human_actor(user)
     if State(s.state) == State.NEEDS_FIXES:
         s = services.transition(s, State.DRAFT, actor, request_id=request_id)
-    return services.transition(s, State.VALIDATING, actor, request_id=request_id)
+    s = services.transition(s, State.VALIDATING, actor, request_id=request_id)
+    # shortcut: runs inline in the request. Move to the procrastinate worker (ADR 0013) before
+    # large data is validated; the service is already idempotent and resumable.
+    return validation.run_validation(s, request_id=request_id)

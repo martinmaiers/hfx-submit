@@ -3,11 +3,26 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from accounts.models import Profile, Role
+from integrations.hfx_tools import HfxResult
 from submissions.audit import AuditEvent
 from submissions.models import Submission
 from submissions.states import State
 
 HX = {"HTTP_HX_REQUEST": "true"}
+
+
+class FakeAdapter:
+    result = HfxResult(ok=True)
+
+    def validate(self, metadata):
+        return self.result
+
+
+@pytest.fixture(autouse=True)
+def fake_adapter(monkeypatch):
+    """Never run HFX-tools from the wizard tests."""
+    monkeypatch.setattr("submissions.validation.get_adapter", FakeAdapter)
+    return FakeAdapter
 
 
 @pytest.fixture
@@ -131,8 +146,40 @@ def test_submit_moves_to_validating_with_audit(client):
     resp = client.post(url(s, "review"))
     assert resp["Location"] == reverse("wizard-done", args=[s.pk])
     s.refresh_from_db()
-    assert s.state == State.VALIDATING
+    assert s.state == State.READY_FOR_REVIEW
     assert AuditEvent.objects.filter(submission=s, to_state=State.VALIDATING).exists()
+    assert AuditEvent.objects.filter(
+        submission=s, to_state=State.READY_FOR_REVIEW, actor_type="system"
+    ).exists()
+    assert b"Validation passed" in client.get(resp["Location"]).content
+
+
+def test_failed_validation_shows_issues_and_allows_fixing(client, fake_adapter, monkeypatch):
+    monkeypatch.setattr(fake_adapter, "result", HfxResult(ok=False, errors=["schema: bad field"]))
+    s = new(client)
+    fill(client, s)
+    resp = client.post(url(s, "review"))
+    s.refresh_from_db()
+    assert s.state == State.NEEDS_FIXES
+    assert b"schema: bad field" in client.get(resp["Location"]).content
+    client.post(url(s, "details"), {"title": "T2", "description": "D"})
+    s.refresh_from_db()
+    assert s.state == State.DRAFT
+
+
+def test_adapter_failure_leaves_submission_validating(client, monkeypatch):
+    from integrations.hfx_tools import AdapterError
+
+    def boom(self, metadata):
+        raise AdapterError("HFX-tools failed")
+
+    monkeypatch.setattr(FakeAdapter, "validate", boom)
+    s = new(client)
+    fill(client, s)
+    resp = client.post(url(s, "review"))
+    s.refresh_from_db()
+    assert s.state == State.VALIDATING and s.attempt_count == 1
+    assert b"could not finish" in client.get(resp["Location"]).content
 
 
 def test_not_editable_after_submit(client):

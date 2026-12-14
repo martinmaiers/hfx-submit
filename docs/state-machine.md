@@ -85,3 +85,11 @@ database transaction as the state change.
 `retry_step` (curator or administrator) clears the error and keeps progress. A state change resets the
 attempt count and error. Returning to `draft` clears progress. `stuck_submissions` lists failed or stale
 system-state submissions. `resumable_submissions` lists an owner's unfinished submissions.
+
+## Validation step (issue #29)
+
+`submissions.validation.run_validation` runs while a submission is `validating`. It calls HFX-tools
+through `integrations.hfx_tools` only (ADR 0009, pinned in `pyproject.toml`), stores the result with
+`record_step_progress`, then moves to `ready_for_review` or `needs_fixes` as the system actor. An
+adapter failure goes to `record_failure` and the submission stays `validating`. The wizard calls it
+inline for now; the worker (ADR 0013) will call the same function.
