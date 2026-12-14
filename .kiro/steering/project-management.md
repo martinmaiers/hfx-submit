@@ -19,9 +19,11 @@ create another project.
 | hfx-submit | `societyforimmunepolymorphism/hfx-submit` | `societyforimmunepolymorphism/hfx-submit` | `martinmaiers/hfx-submit` |
 | phycus | `societyforimmunepolymorphism/phycus` | `societyforimmunepolymorphism/phycus` | `martinmaiers/phycus` |
 
-PHYCUS issues and pull requests are both in `societyforimmunepolymorphism/phycus`. The former
-upstream location is no longer used. Do not change the production PHYCUS deployment as part of
-planning work.
+PHYCUS issues and pull requests are both in `societyforimmunepolymorphism/phycus`, which is the
+home of PHYCUS and hosts its production site. Bare `#N` references resolve correctly inside phycus
+pull requests. Keep fully qualified references (`owner/repo#N`) for cross-repository links. Do not
+change the production PHYCUS deployment (the GitHub Pages site of
+`societyforimmunepolymorphism/phycus`) as part of planning work.
 
 ## Ecosystem releases versus repository milestones
 
