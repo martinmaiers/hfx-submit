@@ -5,3 +5,4 @@ urlpatterns = [
     path("", include("accounts.urls")),
     path("", include("api.urls")),
 ]
+urlpatterns += [path("", include("web.urls"))]

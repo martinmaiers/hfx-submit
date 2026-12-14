@@ -1,0 +1,5 @@
+{% extends "web/base.html" %}
+{% block content %}
+<h1>Submitted</h1>
+<p>Submission {{ submission.pk }} is {{ submission.get_state_display }}.</p>
+{% endblock %}

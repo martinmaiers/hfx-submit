@@ -123,3 +123,9 @@ SPECTACULAR_SETTINGS = {
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "REDOC_DIST": "SIDECAR",
 }
+
+# --- Wizard (issue #27). Own block so it merges cleanly with other settings edits. ---
+INSTALLED_APPS += ["django.contrib.staticfiles", "web"]
+# shortcut: placeholder list. The allowed licenses are configuration per docs/state-machine.md
+# and the SIP policy; replace with the policy's list and acceptance levels when settled.
+WIZARD_LICENSES = ["CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "CC-BY-NC-4.0"]
