@@ -15,7 +15,7 @@ use. The HTMX views call services directly but are held to the same rules and te
 - State changes are explicit action endpoints (`POST /submissions/{id}/submit`), not field edits.
   They call the same transition service as the UI.
 - Authentication: session for the browser. Scoped tokens for agents and CLI in R5.
-- Authorization endpoint (`.../authorization`) accepts only human sessions.
+- Authorization endpoint (`.../authorization`) accepts only human sessions. Its body carries the license (SPDX identifier, or a link and description for a custom license), the confirmation of authority to license, and the metadata display consent. A missing license is rejected with a stable error code. A read-only `GET /licenses` lists the configured options for agents and the UI.
 - Idempotency: `Idempotency-Key` header on mutating calls. Action endpoints are safe to repeat.
 - Resumability: clients read state and `next_actions` from the submission and continue.
 - Errors: `{ "error": { "code", "message", "details" } }` with stable codes.

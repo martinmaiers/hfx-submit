@@ -39,7 +39,7 @@ A new version of a published dataset is a new submission linked to the earlier o
 | validating | needs_fixes | system | Validation failed. Issues stored |
 | needs_fixes | draft | researcher, agent | |
 | ready_for_review | needs_fixes | curator | Reason required |
-| ready_for_review | authorized | researcher **and** curator | Researcher's recorded authorization (human session, license chosen) and curator approval, both bound to the content fingerprint |
+| ready_for_review | authorized | researcher **and** curator | Researcher's recorded authorization (human session, license chosen, license and metadata-consent confirmations) and curator approval, both bound to the content fingerprint. Blocked if no license is selected. A custom license also needs explicit curator approval |
 | ready_for_review | rejected | curator | Reason required |
 | authorized | archiving | system | Fingerprint unchanged since authorization |
 | archiving | archived | system | Upload verified against hashes |
@@ -54,6 +54,14 @@ the authorization.
 
 - **Human authorization.** Only a human session can record license and publication authorization.
   Agent tokens are refused for this transition by the service layer, not just the UI.
+- **License and consent** (SIP Open Science and Licensing Policy, adopted as project-lead direction, pending
+  Board approval). The authorization event records: selected license, its SPDX identifier or link and
+  text for custom licenses, the contributor's confirmation that they hold the authority to license
+  the resource, their permission to index and publicly display descriptive metadata, the timestamp
+  and the authorizing user. The original data owner chooses the license. A missing license blocks
+  authorization. The allowed licenses and their acceptance levels are configuration, not code. NC and
+  ND licenses are accepted but shown with their reuse implications. An agent may list the options
+  and may not choose or change the license.
 - **Fingerprint.** A hash over the HFX metadata, data hashes and chosen license. Authorization and
   curator approval reference it. Publishing refuses to proceed if it changed.
 - **Resumable steps.** System steps are idempotent and store progress (for example Zenodo deposition
