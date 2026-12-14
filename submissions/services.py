@@ -3,6 +3,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from .audit import AuditEvent
 from .models import Submission
 from .states import (
     EDIT_VOIDS_AUTHORIZATION,
@@ -15,6 +16,17 @@ from .states import (
 
 # shortcut: placeholder until the HFX metadata schema is wired in (open question), upgrade then.
 REQUIRED_METADATA = ("title", "description")
+# Transition detail keys recorded in the audit log (no free-form passthrough, so no secrets).
+AUDIT_DETAIL_KEYS = frozenset(
+    {
+        "issues",
+        "validation_passed",
+        "individual_level_data_detected",
+        "hashes_verified",
+        "zenodo_published",
+        "phycus_pr",
+    }
+)
 EDITABLE_FIELDS = frozenset({"metadata", "data_reference", "data_hashes", "license"})
 
 
@@ -32,6 +44,21 @@ class NotPermitted(TransitionError):
 
 class GuardFailed(TransitionError):
     pass
+
+
+def _audit(submission, actor, action, from_state, *, details=None, request_id=""):
+    """Write the audit event. Callers run inside the same transaction as the change."""
+    AuditEvent.objects.create(
+        submission=submission,
+        actor_type=actor.type,
+        actor_id=actor.id,
+        action=action,
+        from_state=from_state,
+        to_state=submission.state,
+        fingerprint=submission.fingerprint(),
+        details=details or {},
+        request_id=request_id,
+    )
 
 
 def _check_actor(submission: Submission, actor: Actor, allowed: frozenset[ActorType]):
@@ -87,6 +114,11 @@ def _require_valid_authorization(submission: Submission, require_approval: bool 
         raise GuardFailed("curator approval missing or fingerprint changed")
 
 
+def _safe(details: dict) -> dict:
+    """Audit only what a reviewer needs from transition details."""
+    return {k: v for k, v in details.items() if k in AUDIT_DETAIL_KEYS}
+
+
 @transaction.atomic
 def transition(
     submission: Submission,
@@ -95,6 +127,7 @@ def transition(
     *,
     reason: str = "",
     details: dict | None = None,
+    request_id: str = "",
     _internal: bool = False,
 ) -> Submission:
     """Move `submission` to state `to`, enforcing actor rules and guards.
@@ -121,11 +154,21 @@ def transition(
     if to == State.DRAFT:
         submission.clear_authorization()
     submission.save()
+    _audit(
+        submission,
+        actor,
+        "transition",
+        current,
+        details={**_safe(details), **({"reason": reason} if reason else {})},
+        request_id=request_id,
+    )
     return submission
 
 
 @transaction.atomic
-def authorize(submission: Submission, actor: Actor, *, license: str) -> Submission:
+def authorize(
+    submission: Submission, actor: Actor, *, license: str, request_id: str = ""
+) -> Submission:
     """Record the researcher's authorization. Human sessions only, never agents."""
     submission = Submission.objects.select_for_update().get(pk=submission.pk)
     if actor.type != ActorType.RESEARCHER or not actor.human_session:
@@ -141,11 +184,19 @@ def authorize(submission: Submission, actor: Actor, *, license: str) -> Submissi
     submission.authorized_license = license
     submission.authorized_fingerprint = submission.fingerprint()
     submission.save()
-    return _complete_if_both(submission, actor)
+    _audit(
+        submission,
+        actor,
+        "authorize",
+        submission.state,
+        details={"license": license},
+        request_id=request_id,
+    )
+    return _complete_if_both(submission, actor, request_id)
 
 
 @transaction.atomic
-def approve(submission: Submission, actor: Actor) -> Submission:
+def approve(submission: Submission, actor: Actor, *, request_id: str = "") -> Submission:
     """Record the curator's approval."""
     submission = Submission.objects.select_for_update().get(pk=submission.pk)
     if actor.type != ActorType.CURATOR:
@@ -156,10 +207,11 @@ def approve(submission: Submission, actor: Actor) -> Submission:
     submission.approved_at = timezone.now()
     submission.approved_fingerprint = submission.fingerprint()
     submission.save()
-    return _complete_if_both(submission, actor)
+    _audit(submission, actor, "approve", submission.state, request_id=request_id)
+    return _complete_if_both(submission, actor, request_id)
 
 
-def _complete_if_both(submission: Submission, actor: Actor) -> Submission:
+def _complete_if_both(submission: Submission, actor: Actor, request_id: str) -> Submission:
     fp = submission.fingerprint()
     if (
         submission.authorized_by_id
@@ -167,12 +219,14 @@ def _complete_if_both(submission: Submission, actor: Actor) -> Submission:
         and submission.authorized_fingerprint == fp
         and submission.approved_fingerprint == fp
     ):
-        return transition(submission, State.AUTHORIZED, actor, _internal=True)
+        return transition(
+            submission, State.AUTHORIZED, actor, request_id=request_id, _internal=True
+        )
     return submission
 
 
 @transaction.atomic
-def edit(submission: Submission, actor: Actor, **fields) -> Submission:
+def edit(submission: Submission, actor: Actor, *, request_id: str = "", **fields) -> Submission:
     """Edit content. After ready_for_review this returns the submission to draft and voids
     authorization. Later states are not editable."""
     unknown = set(fields) - EDITABLE_FIELDS
@@ -189,4 +243,16 @@ def edit(submission: Submission, actor: Actor, **fields) -> Submission:
         submission.state = State.DRAFT
         submission.clear_authorization()
     submission.save()
+    # Field names only: values (metadata) can be large and are covered by the fingerprint.
+    _audit(
+        submission,
+        actor,
+        "edit",
+        current,
+        details={
+            "fields": sorted(fields),
+            "authorization_voided": current in EDIT_VOIDS_AUTHORIZATION,
+        },
+        request_id=request_id,
+    )
     return submission

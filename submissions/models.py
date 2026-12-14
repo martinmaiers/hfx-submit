@@ -4,6 +4,7 @@ import json
 from django.conf import settings
 from django.db import models
 
+from .audit import AuditEvent  # noqa: F401  (registers the model)
 from .states import State
 
 
