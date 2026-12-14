@@ -1,4 +1,4 @@
-.PHONY: help install lint format test check
+.PHONY: help install lint format test check schema
 .DEFAULT_GOAL := help
 
 help: ## show targets
@@ -17,5 +17,8 @@ format: ## apply ruff fixes and formatting
 
 test: ## run the test suite
 	uv run pytest
+
+schema: ## regenerate docs/openapi.yaml
+	uv run python manage.py spectacular --validate --fail-on-warn --file docs/openapi.yaml
 
 check: lint test ## lint and test

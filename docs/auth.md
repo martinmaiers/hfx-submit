@@ -30,8 +30,7 @@ SIP curation of a Zenodo community is an open question (see `open-questions.md`)
 Contributors never need a GitHub account. A **GitHub App** owned by SIP creates the branch and pull
 request for PHYCUS on their behalf. Installation tokens are short-lived and minted per use. App
 permissions: contents and pull requests write on the PHYCUS submission repository only. The PR
-credits the researcher by ORCID and name in its body. Where the PHYCUS PR must be opened from a
-fork against `nmdp-bioinformatics/phycus`, the required installation arrangement is an open question.
+credits the researcher by ORCID and name in its body. The App is installed on `societyforimmunepolymorphism/phycus`, where it opens the PRs.
 
 ## Roles
 

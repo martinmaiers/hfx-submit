@@ -9,7 +9,6 @@ applied to the SIP repositories with `main` as the default branch.
 
 - `origin` is the personal fork `martinmaiers/<repo>`. `upstream` is the
   canonical repository (see the repository map in `project-management.md`).
-  For PHYCUS, `sip` is the SIP collaboration fork.
 - Never push to `upstream`. Push feature branches to `origin` only.
 - Keep local `main` in sync: `git checkout main && git pull upstream main &&
   git push origin main`.

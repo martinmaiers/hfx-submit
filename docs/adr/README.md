@@ -12,3 +12,4 @@ ADR can supersede an earlier one.
 | 0005 | ORCID login, delegated Zenodo access and a GitHub App |
 | 0006 | Single Lightsail instance with PostgreSQL |
 | 0007 | Depend on HFX-tools and keep R1 independent of HFX Submit |
+| 0008 | Encrypt stored credentials with rotatable keys and redact everywhere |

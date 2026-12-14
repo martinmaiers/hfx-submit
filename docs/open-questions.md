@@ -12,7 +12,7 @@ a PR that adds an ADR.
 | Q5 | Who owns the license decision, and which licenses are allowed? | The researcher chooses from a SIP-maintained list and authorizes it. Curators check consistency. Needs SIP policy. The NMDP reference release already uses CC BY-NC-ND 4.0 | R3 |
 | Q6 | Does curator approval come before or after the researcher authorizes? | Both required before archiving, in either order (current state machine). Confirm the SIP governance process | M1 |
 | Q7 | Is there a SIP Zenodo community, and who owns it? | Create or reuse one. Submissions request inclusion and curators accept it, using the HFX-tools community functions | R3 |
-| Q8 | How can the GitHub App open PRs to `nmdp-bioinformatics/phycus`? | Options: install the app on the canonical repo (needs its owners), or push to the SIP fork `societyforimmunepolymorphism/phycus` and open the PR across forks. Needs a decision with the PHYCUS owners | R4 |
+| Q8 | Which GitHub App permissions does PHYCUS PR creation need? | Install the app on `societyforimmunepolymorphism/phycus` with contents and pull requests write. Push a branch there and open the PR against its default branch. Confirm branch protection allows it | R4 |
 | Q9 | What does PHYCUS require of an incoming submission PR? | Agree a contract: file names, sidecar metadata, schema version, checks. Tracked in phycus issue #6 | R4 |
 | Q10 | The `Count` column in NMDP files has no home in HFX 0.1.1. Drop, keep in source file, or extend the schema? | Out of scope for HFX Submit. Raise with hfx and decide in the R1 work | R1 |
 | Q11 | Who is the administrator and curator population, and how are curators appointed? | SIP appoints. Roles are assigned by an administrator in the app | R3 |
