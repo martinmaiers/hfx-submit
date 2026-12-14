@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "django_htmx",
     "core",
+    "accounts",
 ]
 
 MIDDLEWARE = [
@@ -82,3 +83,12 @@ REST_FRAMEWORK = {
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+# ORCID sign-in. Secrets come from the environment only. Defaults point at the sandbox.
+ORCID_BASE_URL = os.environ.get("ORCID_BASE_URL", "https://sandbox.orcid.org")
+ORCID_CLIENT_ID = os.environ.get("ORCID_CLIENT_ID", "")
+ORCID_CLIENT_SECRET = os.environ.get("ORCID_CLIENT_SECRET", "")
+ORCID_REDIRECT_URI = os.environ.get(
+    "ORCID_REDIRECT_URI", "http://localhost:8000/auth/orcid/callback/"
+)
+LOGIN_URL = "login"
