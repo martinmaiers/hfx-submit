@@ -1,0 +1,5 @@
+<!doctype html>
+<title>HFX Submit</title>
+<h1>Welcome, {{ profile.display_name }}</h1>
+<p>ORCID iD: {{ profile.orcid }}</p>
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>

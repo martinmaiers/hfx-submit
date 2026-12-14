@@ -1,0 +1,5 @@
+<!doctype html>
+<title>Welcome - HFX Submit</title>
+<h1>Complete your profile</h1>
+<p>ORCID iD: {{ orcid }}</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Continue</button></form>
