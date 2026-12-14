@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from django import forms
 from django.conf import settings
 
+from accounts import services as accounts
+from accounts.models import Profile
 from submissions import services
 from submissions.models import Submission
 from submissions.states import EDITABLE, Actor, ActorType, State
@@ -93,8 +95,15 @@ def is_editable(s: Submission) -> bool:
     return State(s.state) in EDITABLE
 
 
-def create_draft(user) -> Submission:
-    return Submission.objects.create(owner=user)
+def create_draft(user, request_id: str = "") -> Submission:
+    """Create a draft through the service layer so the audit event is written.
+
+    Raises `services.NotPermitted` when the account's role may not create a submission."""
+    try:
+        actor = accounts.actor_for_user(user, human_session=True)
+    except Profile.DoesNotExist:
+        raise services.NotPermitted("account has no profile") from None
+    return services.create(user, actor, request_id=request_id)
 
 
 def save_step(s: Submission, step: Step, data: dict, user, request_id: str = "") -> Submission:
