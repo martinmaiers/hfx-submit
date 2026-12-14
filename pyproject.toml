@@ -13,6 +13,9 @@ dependencies = [
   "psycopg[binary]>=3.2",
   "drf-spectacular>=0.30.0",
   "drf-spectacular-sidecar>=2026.10.1",
+  "whitenoise>=6.9",
+  "gunicorn>=23",
+  "procrastinate[django]>=3.12",
 ]
 
 [dependency-groups]
@@ -28,6 +31,8 @@ dev = [
 DJANGO_SETTINGS_MODULE = "config.settings_test"
 testpaths = ["tests"]
 addopts = "-ra"
+# WhiteNoise warns that STATIC_ROOT is absent; tests do not run collectstatic.
+filterwarnings = ["ignore:No directory at:UserWarning"]
 
 [tool.ruff]
 line-length = 100

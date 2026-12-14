@@ -1,0 +1,69 @@
+# Production-shaped stack for the single Lightsail instance (ADR 0006, 0013, 0016).
+# Secrets come from deploy/app.env (not in git). Template: deploy/app.env.example.
+# Set SITE_ADDRESS (the public host name) in the shell or in a .env file next to this file.
+name: hfx-submit
+
+x-app: &app
+  image: hfx-submit:${HFX_VERSION:-local}
+  build: .
+  env_file: deploy/app.env
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    env_file: deploy/app.env # POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["sh", "-c", "python manage.py migrate --noinput"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: ["python", "manage.py", "procrastinate", "worker"]
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - uploads:/tmp/hfx-uploads # ephemeral scratch for uploads, cleaned after processing
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS to the public host name}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:
