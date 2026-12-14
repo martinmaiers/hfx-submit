@@ -77,3 +77,11 @@ Append-only table `AuditEvent`: id, submission, timestamp (UTC), actor type and 
 from-state, to-state, fingerprint, details (JSON, no secrets), request ID. Rows are never updated
 or deleted. All transitions go through one service function that writes the event in the same
 database transaction as the state change.
+
+## Recovery (issue #19)
+
+`record_step_progress` stores step data once and refuses a different value, so a restarted step reuses
+(for example) the Zenodo deposition ID. `record_failure` keeps the state and counts the attempt.
+`retry_step` (curator or administrator) clears the error and keeps progress. A state change resets the
+attempt count and error. Returning to `draft` clears progress. `stuck_submissions` lists failed or stale
+system-state submissions. `resumable_submissions` lists an owner's unfinished submissions.

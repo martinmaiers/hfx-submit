@@ -81,3 +81,7 @@ for _from in (
 # States in which an edit is allowed. Edits after ready_for_review return the submission to draft.
 EDITABLE = frozenset({S.DRAFT, S.NEEDS_FIXES})
 EDIT_VOIDS_AUTHORIZATION = frozenset({S.READY_FOR_REVIEW, S.AUTHORIZED})
+
+TERMINAL = frozenset({S.PUBLISHED, S.REJECTED, S.WITHDRAWN})
+# States where the system owns the next move. A crash here is recovered by retrying the step.
+SYSTEM_STATES = frozenset({S.VALIDATING, S.AUTHORIZED, S.ARCHIVING, S.ARCHIVED, S.PUBLISHING})
