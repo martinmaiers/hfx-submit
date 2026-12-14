@@ -111,3 +111,98 @@ def test_last_administrator_cannot_be_demoted():
     adm = accounts.actor_for_user(adm_u, human_session=True)
     with pytest.raises(PermissionDenied):
         accounts.set_role(adm, adm_u.profile, Role.RESEARCHER)
+
+
+def test_role_changes_are_audited():
+    from accounts.audit import AccountAuditEvent
+
+    adm_u, target = user("adm", Role.ADMINISTRATOR), user("t")
+    adm = accounts.actor_for_user(adm_u, human_session=True)
+    accounts.set_role(adm, target.profile, Role.CURATOR, request_id="r1")
+    accounts.set_role(adm, target.profile, Role.CURATOR)  # no change, no event
+    accounts.set_role(adm, target.profile, Role.RESEARCHER)
+    events = list(AccountAuditEvent.objects.filter(target=target))
+    assert [e.action for e in events] == ["role_grant", "role_revoke"]
+    assert events[0].details == {"from_role": "researcher", "to_role": "curator"}
+    assert (events[0].actor_type, events[0].actor_id, events[0].request_id) == (
+        ActorType.ADMINISTRATOR,
+        str(adm_u.pk),
+        "r1",
+    )
+
+
+def test_denied_or_failed_role_change_writes_no_event():
+    from accounts.audit import AccountAuditEvent
+
+    adm_u = user("adm", Role.ADMINISTRATOR)
+    adm = accounts.actor_for_user(adm_u, human_session=True)
+    with pytest.raises(PermissionDenied):
+        accounts.set_role(adm, adm_u.profile, Role.RESEARCHER)
+    assert not AccountAuditEvent.objects.exists()
+
+
+def test_account_audit_is_append_only_and_secret_free():
+    from accounts.audit import AccountAuditEvent
+    from submissions.audit import AuditLogImmutable, SecretInAuditDetails
+
+    t = user("t")
+    e = AccountAuditEvent.objects.create(
+        target=t, actor_type=ActorType.ADMINISTRATOR, actor_id="1", action="role_grant"
+    )
+    e.action = "x"
+    with pytest.raises(AuditLogImmutable):
+        e.save()
+    with pytest.raises(AuditLogImmutable):
+        e.delete()
+    with pytest.raises(AuditLogImmutable):
+        AccountAuditEvent.objects.all().update(action="x")
+    with pytest.raises(AuditLogImmutable):
+        AccountAuditEvent.objects.all().delete()
+    with pytest.raises(SecretInAuditDetails):
+        AccountAuditEvent.objects.create(
+            target=t,
+            actor_type=ActorType.ADMINISTRATOR,
+            actor_id="1",
+            action="x",
+            details={"api_key": "v"},
+        )
+
+
+def test_create_writes_draft_and_audit_event():
+    owner = user("owner")
+    actor = accounts.actor_for_user(owner, human_session=True)
+    s = services.create(owner, actor, metadata={"title": "T"}, request_id="r9")
+    assert s.state == State.DRAFT and s.owner == owner and s.metadata == {"title": "T"}
+    (ev,) = s.audit_events.all()
+    assert (ev.action, ev.from_state, ev.to_state, ev.actor_id, ev.request_id) == (
+        "create",
+        State.DRAFT,
+        State.DRAFT,
+        str(owner.pk),
+        "r9",
+    )
+    assert ev.fingerprint == s.fingerprint()
+
+
+def test_create_by_agent_for_owner_and_rejections():
+    owner, other = user("owner"), user("other")
+    assert services.create(owner, accounts.actor_for_agent(owner, "ag")).owner == owner
+    before = Submission.objects.count()
+    for bad in (
+        accounts.actor_for_user(other, human_session=True),
+        accounts.actor_for_agent(other, "ag"),
+        accounts.actor_for_user(user("cur", Role.CURATOR), human_session=True),
+    ):
+        with pytest.raises(NotPermitted):
+            services.create(owner, bad)
+    assert Submission.objects.count() == before
+
+
+def test_create_rolls_back_when_audit_fails():
+    owner = user("owner")
+    actor = accounts.actor_for_user(owner, human_session=True)
+    with pytest.raises(Exception, match="boom"):
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(services, "_audit", lambda *a, **k: (_ for _ in ()).throw(Exception("boom")))
+            services.create(owner, actor)
+    assert not Submission.objects.exists()

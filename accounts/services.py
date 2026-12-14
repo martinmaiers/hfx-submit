@@ -1,7 +1,5 @@
 """Account business logic. Views call these; they never touch ORCID tokens."""
 
-import logging
-
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -9,9 +7,8 @@ from django.db import transaction
 from integrations.orcid import OrcidIdentity
 from submissions.states import Actor, ActorType
 
+from .audit import AccountAuditEvent
 from .models import Profile, Role
-
-logger = logging.getLogger(__name__)
 
 
 @transaction.atomic
@@ -58,20 +55,37 @@ def actor_for_agent(owner, agent_id: str) -> Actor:
     return Actor(ActorType.AGENT, agent_id, on_behalf_of=str(owner.pk))
 
 
+ELEVATED_ROLES = frozenset({Role.CURATOR, Role.ADMINISTRATOR})
+
+
 @transaction.atomic
-def set_role(by: Actor, target: Profile, role: str) -> Profile:
-    """Only an administrator assigns roles. An administrator cannot demote the last one."""
+def set_role(by: Actor, target: Profile, role: str, *, request_id: str = "") -> Profile:
+    """Only an administrator assigns roles. An administrator cannot demote the last one.
+
+    Every change is written to AccountAuditEvent in the same transaction: `role_grant` when
+    the new role is curator or administrator, otherwise `role_revoke`. Setting the current
+    role again changes nothing and writes nothing.
+    """
     if by.type != ActorType.ADMINISTRATOR:
         raise PermissionDenied("only an administrator may assign roles")
     if role not in Role.values:
         raise ValueError(f"unknown role: {role}")
     target = Profile.objects.select_for_update().get(pk=target.pk)
-    if target.role == Role.ADMINISTRATOR and role != Role.ADMINISTRATOR:
+    old = target.role
+    if old == role:
+        return target
+    if old == Role.ADMINISTRATOR:
         others = Profile.objects.filter(role=Role.ADMINISTRATOR).exclude(pk=target.pk)
         if not others.exists():
             raise PermissionDenied("cannot remove the last administrator")
     target.role = role
     target.save(update_fields=["role"])
-    # shortcut: role changes are logged, not audited in AuditEvent (it is per-submission).
-    logger.info("role changed: profile=%s role=%s by=%s", target.pk, role, by.id)
+    AccountAuditEvent.objects.create(
+        target_id=target.user_id,
+        actor_type=by.type,
+        actor_id=by.id,
+        action="role_grant" if role in ELEVATED_ROLES else "role_revoke",
+        details={"from_role": old, "to_role": role},
+        request_id=request_id,
+    )
     return target

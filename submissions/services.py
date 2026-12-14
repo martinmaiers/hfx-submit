@@ -1,4 +1,4 @@
-"""Submission services. All state changes go through `transition`."""
+"""Submission services. Creation goes through `create`, all state changes through `transition`."""
 
 from django.db import transaction
 from django.db.models import Q
@@ -119,6 +119,33 @@ def _require_valid_authorization(submission: Submission, require_approval: bool 
 def _safe(details: dict) -> dict:
     """Audit only what a reviewer needs from transition details."""
     return {k: v for k, v in details.items() if k in AUDIT_DETAIL_KEYS}
+
+
+@transaction.atomic
+def create(
+    owner,
+    actor: Actor,
+    *,
+    metadata: dict | None = None,
+    data_reference: str = "",
+    license: str = "",
+    request_id: str = "",
+) -> Submission:
+    """Create a draft submission and its audit event in one transaction.
+
+    The actor must be the owner (researcher) or an agent acting for the owner.
+    """
+    submission = Submission(
+        owner=owner,
+        state=State.DRAFT,
+        metadata=metadata or {},
+        data_reference=data_reference,
+        license=license,
+    )
+    _check_actor(submission, actor, frozenset({ActorType.RESEARCHER, ActorType.AGENT}))
+    submission.save()
+    _audit(submission, actor, "create", State.DRAFT, request_id=request_id)
+    return submission
 
 
 @transaction.atomic

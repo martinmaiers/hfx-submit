@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 
+from .audit import AccountAuditEvent  # noqa: F401  (registers the model)
+
 
 class Role(models.TextChoices):
     """Stored account roles. Agent access is a token type tied to a researcher, not a role."""
