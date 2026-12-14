@@ -50,3 +50,11 @@ Token theft from the database (encryption at rest), CSRF (Django middleware), op
 OAuth callback (state and fixed redirect URIs), account takeover through ORCID email (the ORCID iD
 is the key, not email), confused deputy between researchers (every integration call is scoped to the
 submission owner's credential).
+
+## Role mapping (issue #18)
+
+`accounts.Profile.role` (`researcher` default, `curator`, `administrator`) is set only by an administrator
+(`accounts.services.set_role`; the last administrator cannot be demoted). `actor_for_user` turns an account
+into a `submissions.states.Actor`; `human_session` must be true only for a browser session.
+`actor_for_agent` builds an agent actor for one researcher account and is never a human session.
+Read-side checks live in `submissions/permissions.py`.

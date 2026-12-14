@@ -1,6 +1,7 @@
-"""Submission services. All state changes go through `transition`."""
+"""Submission services. Creation goes through `create`, all state changes through `transition`."""
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .audit import AuditEvent
@@ -8,6 +9,7 @@ from .models import Submission
 from .states import (
     EDIT_VOIDS_AUTHORIZATION,
     EDITABLE,
+    SYSTEM_STATES,
     TRANSITIONS,
     Actor,
     ActorType,
@@ -120,6 +122,33 @@ def _safe(details: dict) -> dict:
 
 
 @transaction.atomic
+def create(
+    owner,
+    actor: Actor,
+    *,
+    metadata: dict | None = None,
+    data_reference: str = "",
+    license: str = "",
+    request_id: str = "",
+) -> Submission:
+    """Create a draft submission and its audit event in one transaction.
+
+    The actor must be the owner (researcher) or an agent acting for the owner.
+    """
+    submission = Submission(
+        owner=owner,
+        state=State.DRAFT,
+        metadata=metadata or {},
+        data_reference=data_reference,
+        license=license,
+    )
+    _check_actor(submission, actor, frozenset({ActorType.RESEARCHER, ActorType.AGENT}))
+    submission.save()
+    _audit(submission, actor, "create", State.DRAFT, request_id=request_id)
+    return submission
+
+
+@transaction.atomic
 def transition(
     submission: Submission,
     to: State,
@@ -153,6 +182,10 @@ def transition(
         submission.validation_issues = details["issues"]
     if to == State.DRAFT:
         submission.clear_authorization()
+        submission.step_progress = {}
+    # Attempts and errors belong to the step that failed, so a new state starts clean.
+    submission.attempt_count = 0
+    submission.last_error = ""
     submission.save()
     _audit(
         submission,
@@ -242,6 +275,9 @@ def edit(submission: Submission, actor: Actor, *, request_id: str = "", **fields
     if current in EDIT_VOIDS_AUTHORIZATION:
         submission.state = State.DRAFT
         submission.clear_authorization()
+        submission.step_progress = {}
+        submission.attempt_count = 0
+        submission.last_error = ""
     submission.save()
     # Field names only: values (metadata) can be large and are covered by the fingerprint.
     _audit(
@@ -256,3 +292,97 @@ def edit(submission: Submission, actor: Actor, *, request_id: str = "", **fields
         request_id=request_id,
     )
     return submission
+
+
+MAX_ERROR_LENGTH = 2000
+
+
+def _require_system_state(submission: Submission):
+    if State(submission.state) not in SYSTEM_STATES:
+        raise InvalidTransition(f"no system step is pending in {submission.state}")
+
+
+@transaction.atomic
+def record_step_progress(
+    submission: Submission, actor: Actor, step: str, data: dict, *, request_id: str = ""
+) -> Submission:
+    """Store progress of a system step (for example the Zenodo deposition id).
+
+    Idempotent: a stored value is never overwritten with a different one, so a restarted
+    step reuses it instead of creating a second deposition. Repeating the same call is a no-op.
+    """
+    submission = Submission.objects.select_for_update().get(pk=submission.pk)
+    if actor.type != ActorType.SYSTEM:
+        raise NotPermitted("only the system records step progress")
+    _require_system_state(submission)
+    current = submission.step_progress.get(step, {})
+    for key, value in data.items():
+        if key in current and current[key] != value:
+            raise GuardFailed(f"step {step} already recorded a different {key}")
+    merged = {**current, **data}
+    if merged == current and step in submission.step_progress:
+        return submission
+    submission.step_progress = {**submission.step_progress, step: merged}
+    submission.save()
+    _audit(
+        submission,
+        actor,
+        "step_progress",
+        submission.state,
+        details={"step": step, "keys": sorted(data)},
+        request_id=request_id,
+    )
+    return submission
+
+
+@transaction.atomic
+def record_failure(
+    submission: Submission, actor: Actor, error: str, *, request_id: str = ""
+) -> Submission:
+    """A failed system step keeps its state, stores the error and counts the attempt."""
+    submission = Submission.objects.select_for_update().get(pk=submission.pk)
+    if actor.type != ActorType.SYSTEM:
+        raise NotPermitted("only the system records step failures")
+    _require_system_state(submission)
+    submission.last_error = error[:MAX_ERROR_LENGTH]
+    submission.attempt_count += 1
+    submission.save()
+    _audit(
+        submission,
+        actor,
+        "step_failed",
+        submission.state,
+        details={"attempt": submission.attempt_count},
+        request_id=request_id,
+    )
+    return submission
+
+
+@transaction.atomic
+def retry_step(submission: Submission, actor: Actor, *, request_id: str = "") -> Submission:
+    """Curator or administrator re-arms a failed step. Stored progress is kept so it resumes."""
+    submission = Submission.objects.select_for_update().get(pk=submission.pk)
+    if actor.type not in {ActorType.CURATOR, ActorType.ADMINISTRATOR}:
+        raise NotPermitted("only a curator or administrator may retry a step")
+    _require_system_state(submission)
+    if not submission.last_error:
+        raise GuardFailed("the step has not failed")
+    submission.last_error = ""
+    submission.save()
+    _audit(
+        submission,
+        actor,
+        "retry",
+        submission.state,
+        details={"attempt": submission.attempt_count},
+        request_id=request_id,
+    )
+    return submission
+
+
+def stuck_submissions(older_than):
+    """Submissions in a system state with a recorded failure, or not touched since `older_than`
+    (a datetime). Used by curators and administrators to find work to retry."""
+    return Submission.objects.filter(state__in=SYSTEM_STATES).filter(
+        Q(last_error__gt="") | Q(updated_at__lt=older_than)
+    )
