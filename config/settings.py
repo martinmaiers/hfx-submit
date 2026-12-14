@@ -82,3 +82,19 @@ REST_FRAMEWORK = {
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+# --- API (issue #39). Kept in one block so it merges cleanly with other settings edits. ---
+INSTALLED_APPS += ["api"]
+REST_FRAMEWORK.update(
+    {
+        "EXCEPTION_HANDLER": "api.errors.exception_handler",
+        "DEFAULT_PAGINATION_CLASS": "api.pagination.DefaultCursorPagination",
+        "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+        "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+        "DEFAULT_THROTTLE_CLASSES": [
+            "rest_framework.throttling.AnonRateThrottle",
+            "rest_framework.throttling.UserRateThrottle",
+        ],
+        "DEFAULT_THROTTLE_RATES": {"anon": "30/min", "user": "300/min"},
+    }
+)

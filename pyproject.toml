@@ -11,6 +11,7 @@ dependencies = [
   "django-htmx>=1.23",
   "dj-database-url>=2.3",
   "psycopg[binary]>=3.2",
+  "drf-spectacular>=0.30.0",
 ]
 
 [dependency-groups]
