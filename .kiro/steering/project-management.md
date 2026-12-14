@@ -17,22 +17,11 @@ create another project.
 | hfx | `societyforimmunepolymorphism/hfx` | `societyforimmunepolymorphism/hfx` | `martinmaiers/hfx` |
 | hfx-tools | `societyforimmunepolymorphism/hfx-tools` | `societyforimmunepolymorphism/hfx-tools` | `martinmaiers/hfx-tools` |
 | hfx-submit | `societyforimmunepolymorphism/hfx-submit` | `societyforimmunepolymorphism/hfx-submit` | `martinmaiers/hfx-submit` |
-| phycus | `societyforimmunepolymorphism/phycus` | `nmdp-bioinformatics/phycus` | `martinmaiers/phycus` |
+| phycus | `societyforimmunepolymorphism/phycus` | `societyforimmunepolymorphism/phycus` | `martinmaiers/phycus` |
 
-PHYCUS is the only repository where issue management and canonical source
-differ. Its `sip` remote (`societyforimmunepolymorphism/phycus`) is the SIP
-collaboration fork and issue tracker, not the canonical upstream.
-
-Rules for PHYCUS:
-
-- File and track every PHYCUS issue in `societyforimmunepolymorphism/phycus`.
-- Open production-code pull requests against `nmdp-bioinformatics/phycus`.
-- Reference issues with fully qualified references, for example
-  `Closes societyforimmunepolymorphism/phycus#12`. A bare `#12` would resolve
-  to the wrong repository. GitHub does not auto-close cross-repository issues
-  when a PR merges in another organization, so close the issue by hand after
-  the merge.
-- Do not change the production PHYCUS deployment as part of planning work.
+PHYCUS issues and pull requests are both in `societyforimmunepolymorphism/phycus`. The former
+upstream location is no longer used. Do not change the production PHYCUS deployment as part of
+planning work.
 
 ## Ecosystem releases versus repository milestones
 

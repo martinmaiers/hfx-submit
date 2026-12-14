@@ -12,4 +12,4 @@ Authenticate with ORCID. Use the researcher's own Zenodo token (pasted in R3, OA
 
 ## Consequences
 
-Researchers own their Zenodo records. The application stores sensitive tokens and needs encryption and rotation. The GitHub App installation topology for PRs to nmdp-bioinformatics/phycus is an open question.
+Researchers own their Zenodo records. The application stores sensitive tokens and needs encryption and rotation. The GitHub App is installed on `societyforimmunepolymorphism/phycus` only, with write access limited to branches and pull requests.
