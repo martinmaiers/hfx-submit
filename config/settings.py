@@ -84,13 +84,14 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
 
 # --- API (issue #39). Kept in one block so it merges cleanly with other settings edits. ---
-INSTALLED_APPS += ["api"]
+INSTALLED_APPS += ["api", "drf_spectacular"]
 REST_FRAMEWORK.update(
     {
         "EXCEPTION_HANDLER": "api.errors.exception_handler",
         "DEFAULT_PAGINATION_CLASS": "api.pagination.DefaultCursorPagination",
         "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
         "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+        "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
         "DEFAULT_THROTTLE_CLASSES": [
             "rest_framework.throttling.AnonRateThrottle",
             "rest_framework.throttling.UserRateThrottle",
@@ -98,3 +99,12 @@ REST_FRAMEWORK.update(
         "DEFAULT_THROTTLE_RATES": {"anon": "30/min", "user": "300/min"},
     }
 )
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "HFX Submit API",
+    "DESCRIPTION": "Submission API for HFX frequency datasets. See docs/api-design.md.",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SCHEMA_PATH_PREFIX": r"/api/v[0-9]+",
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
+}
