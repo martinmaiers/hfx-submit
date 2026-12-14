@@ -11,6 +11,8 @@ dependencies = [
   "django-htmx>=1.23",
   "dj-database-url>=2.3",
   "psycopg[binary]>=3.2",
+  "drf-spectacular>=0.30.0",
+  "drf-spectacular-sidecar>=2026.10.1",
 ]
 
 [dependency-groups]
@@ -19,6 +21,7 @@ dev = [
   "pytest-django>=4.9",
   "ruff>=0.11",
   "pre-commit>=4.0",
+  "pyyaml>=6.0.4",
 ]
 
 [tool.pytest.ini_options]

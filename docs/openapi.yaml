@@ -1,0 +1,42 @@
+openapi: 3.0.3
+info:
+  title: HFX Submit API
+  version: 1.0.0
+  description: Submission API for HFX frequency datasets. See docs/api-design.md.
+paths:
+  /api/v1/me:
+    get:
+      operationId: me_retrieve
+      description: The authenticated user.
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+components:
+  schemas:
+    Me:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+      required:
+      - id
+      - username
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
