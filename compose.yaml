@@ -1,21 +1,57 @@
-# Production-shaped stack for the single Lightsail instance (ADR 0006, 0013, 0016).
-# Secrets come from deploy/app.env (not in git). Template: deploy/app.env.example.
-# Set SITE_ADDRESS (the public host name) in the shell or in a .env file next to this file.
+# Production stack for the single Lightsail server hfx-submit-dev (ADR 0006, 0013, 0016).
+# Lives in /srv/hfx-submit. Secrets come from deploy/app.env (not in git; template
+# deploy/app.env.example). SITE_ADDRESS and HFX_VERSION come from /srv/hfx-submit/.env.
+#
+# Only Caddy publishes ports (80, 443). Django (web:8000) and PostgreSQL (db:5432) have no
+# published ports. PostgreSQL sits on an internal network with no route to the internet.
+#
+# Memory budget for 2 GB RAM: db 512M + web 448M + worker 320M + caddy 96M = 1376M,
+# leaving about 600M for the OS and Docker. migrate (320M) runs only during a deploy.
 name: hfx-submit
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
 
 x-app: &app
   image: hfx-submit:${HFX_VERSION:-local}
   build: .
   env_file: deploy/app.env
+  environment:
+    DJANGO_SETTINGS_MODULE: config.settings_prod
   restart: unless-stopped
+  logging: *logging
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
 
 services:
   db:
     image: postgres:16
     restart: unless-stopped
     env_file: deploy/app.env # POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=384MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=30
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    shm_size: 128mb
+    mem_limit: 512m
+    cpus: 1.0
+    logging: *logging
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -25,13 +61,32 @@ services:
   migrate:
     <<: *app
     restart: "no"
-    command: ["sh", "-c", "python manage.py migrate --noinput"]
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    networks: [backend]
+    mem_limit: 320m
+    cpus: 1.0
+    healthcheck:
+      disable: true
     depends_on:
       db:
         condition: service_healthy
 
   web:
     <<: *app
+    # Health check is defined in the Dockerfile (GET /healthz, which also queries the database).
+    command:
+      - gunicorn
+      - config.wsgi:application
+      - --bind=0.0.0.0:8000
+      - --workers=2
+      - --threads=2
+      - --timeout=60
+      - --max-requests=1000
+      - --max-requests-jitter=100
+      - --access-logfile=-
+    networks: [edge, backend]
+    mem_limit: 448m
+    cpus: 1.0
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -39,13 +94,17 @@ services:
   worker:
     <<: *app
     command: ["python", "manage.py", "procrastinate", "worker"]
+    # egress: the worker calls Zenodo and fetches remote frequency data. No published ports.
+    networks: [backend, egress]
+    mem_limit: 320m
+    cpus: 0.75
     healthcheck:
       disable: true
+    volumes:
+      - uploads:/tmp/hfx-uploads # ephemeral scratch for uploads, cleaned after processing
     depends_on:
       migrate:
         condition: service_completed_successfully
-    volumes:
-      - uploads:/tmp/hfx-uploads # ephemeral scratch for uploads, cleaned after processing
 
   caddy:
     image: caddy:2
@@ -53,14 +112,35 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS to the public host name}
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS=submit.immunepolymorphismsociety.org in /srv/hfx-submit/.env}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    networks: [edge]
+    mem_limit: 96m
+    cpus: 0.5
+    logging: *logging
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     depends_on:
-      - web
+      web:
+        condition: service_healthy
+
+networks:
+  edge: {} # caddy <-> web
+  backend:
+    internal: true # db, migrate, web, worker. No internet route.
+  egress: {} # outbound only, for the worker
 
 volumes:
   pgdata:

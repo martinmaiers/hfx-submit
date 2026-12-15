@@ -1,7 +1,15 @@
+# SITE_ADDRESS is the public host name: submit.immunepolymorphismsociety.org, set in
+# /srv/hfx-submit/.env. Caddy gets and renews a Let's Encrypt certificate for it, which needs a DNS A record pointing at the static IP and ports 80 and 443 open.
+# HSTS is set by Django (DJANGO_HSTS_SECONDS), so it is not repeated here.
 {$SITE_ADDRESS} {
 	encode zstd gzip
 	request_body {
 		max_size 10MB
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
 	}
 	reverse_proxy web:8000
 }

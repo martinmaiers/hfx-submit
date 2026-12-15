@@ -152,6 +152,12 @@ SPECTACULAR_SETTINGS = {
     "REDOC_DIST": "SIDECAR",
 }
 
+# Public base URL, e.g. https://submit.immunepolymorphismsociety.org.
+# Used for the OpenAPI "servers" entry. Unset in dev and tests.
+PUBLIC_BASE_URL = os.environ.get("HFX_PUBLIC_BASE_URL", "").rstrip("/")
+if PUBLIC_BASE_URL:
+    SPECTACULAR_SETTINGS["SERVERS"] = [{"url": PUBLIC_BASE_URL, "description": "HFX Submit"}]
+
 # --- Wizard (issue #27). Own block so it merges cleanly with other settings edits. ---
 INSTALLED_APPS += ["django.contrib.staticfiles", "web"]
 # shortcut: placeholder list. The allowed licenses are configuration per docs/state-machine.md
