@@ -177,3 +177,10 @@ WIZARD_LICENSES = [
 # default. Enable it in CI when the first task lands (a PostgreSQL service job).
 if "postgresql" in DATABASES["default"]["ENGINE"]:
     INSTALLED_APPS += ["procrastinate.contrib.django"]
+
+# --- Zenodo archival (issues #22, #34). Own block so it merges cleanly. ---
+# "sandbox" is the default. A deployment must opt in to "production" explicitly.
+ZENODO_TARGET = os.environ.get("HFX_ZENODO_TARGET", "sandbox")
+# Credential encryption keys (ADR 0008): "key_id:base64-of-32-bytes" pairs, comma separated. The
+# first key encrypts, all keys decrypt. Environment only, apart from the database and backups.
+CREDENTIAL_KEYS = os.environ.get("HFX_CREDENTIAL_KEYS", "")
