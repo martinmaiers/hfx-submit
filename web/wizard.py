@@ -3,13 +3,15 @@ logouts and device changes and needs no extra table. Edits go through `submissio
 
 import re
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from django import forms
 from django.conf import settings
+from django.http import QueryDict
 
 from accounts import services as accounts
 from accounts.models import Profile
-from submissions import hfx_metadata, services, validation
+from submissions import datafiles, hfx_metadata, services, validation
 from submissions.models import Submission
 from submissions.states import EDITABLE, Actor, ActorType, State
 
@@ -222,6 +224,9 @@ class ProducerForm(StepForm):
 
 
 class DataForm(StepForm):
+    """Data is referenced by URL, never stored (ADR 0010). On a real submission the URL is checked
+    (https, public host, HEAD size cap) and the file is streamed once to record its hashes."""
+
     data_reference = forms.URLField(max_length=2000, assume_scheme="https")
 
     @classmethod
@@ -230,12 +235,23 @@ class DataForm(StepForm):
 
     def clean_data_reference(self):
         url = self.cleaned_data["data_reference"]
-        if not url.startswith(("https://", "http://")):
-            raise forms.ValidationError("Use an http or https URL.")
+        if urlsplit(url).scheme not in datafiles.ALLOWED_SCHEMES:
+            raise forms.ValidationError("Use an https URL.")
+        # `complete()` rebuilds this form from saved values on every page. Only a posted form
+        # (a QueryDict) touches the network.
+        if isinstance(self.data, QueryDict):
+            try:
+                self.info = datafiles.hash_reference(url)
+            except datafiles.DataFileError as exc:
+                raise forms.ValidationError(str(exc)) from None
         return url
 
     def edit_fields(self, s):
-        return {"data_reference": self.cleaned_data["data_reference"]}
+        out = {"data_reference": self.cleaned_data["data_reference"]}
+        info = getattr(self, "info", None)
+        if info:
+            out["data_hashes"] = [info.to_hash_entry()]
+        return out
 
 
 ACCESS_CONDITIONS = ["open", "registration", "agreement", "embargoed", "controlled"]

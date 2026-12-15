@@ -4,6 +4,7 @@ from django.urls import reverse
 
 from accounts.models import Profile, Role
 from integrations.hfx_tools import HfxResult
+from submissions import datafiles
 from submissions.audit import AuditEvent
 from submissions.models import Submission
 from submissions.states import State
@@ -23,6 +24,14 @@ def fake_adapter(monkeypatch):
     """Never run HFX-tools from the wizard tests."""
     monkeypatch.setattr("submissions.validation.get_adapter", FakeAdapter)
     return FakeAdapter
+
+
+@pytest.fixture(autouse=True)
+def fake_hash(monkeypatch):
+    """Never reach the network from the data step."""
+    info = datafiles.DataInfo("f.csv", "a" * 64, "b" * 32, 3)
+    monkeypatch.setattr("submissions.datafiles.hash_reference", lambda url: info)
+    return info
 
 
 @pytest.fixture
@@ -308,3 +317,26 @@ def test_all_policy_licenses_offered(client):
     for spdx in ("CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "CC-BY-NC-4.0", "CC-BY-ND-4.0"):
         assert spdx in html
     assert "CC-BY-NC-ND-4.0" in html and "Not on the Open Definition list" in html
+
+
+def test_data_step_records_hash_and_rejects_http(client, fake_hash):
+    s = new(client)
+    for slug in ("details", "cohort", "method", "producer"):
+        client.post(url(s, slug), STEP_DATA[slug])
+    bad = client.post(url(s, "data"), {"data_reference": "http://example.org/f.csv"})
+    assert bad.status_code == 422
+    assert client.post(url(s, "data"), DATA).status_code == 302
+    s.refresh_from_db()
+    assert s.data_hashes == [fake_hash.to_hash_entry()]
+
+
+def test_data_step_shows_refusal(client, monkeypatch):
+    def refuse(url):
+        raise datafiles.DataFileError("too big")
+
+    monkeypatch.setattr("submissions.datafiles.hash_reference", refuse)
+    s = new(client)
+    for slug in ("details", "cohort", "method", "producer"):
+        client.post(url(s, slug), STEP_DATA[slug])
+    resp = client.post(url(s, "data"), DATA)
+    assert resp.status_code == 422 and b"too big" in resp.content
