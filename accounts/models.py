@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import models
 
 from .audit import AccountAuditEvent  # noqa: F401  (registers the model)
+from .zenodo_models import ZenodoConnection  # noqa: F401  (registers the model)
 
 
 class Role(models.TextChoices):
