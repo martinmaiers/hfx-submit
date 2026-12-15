@@ -35,6 +35,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -75,6 +76,12 @@ USE_TZ = True
 TIME_ZONE = "UTC"
 LANGUAGE_CODE = "en-us"
 STATIC_URL = "static/"
+# collectstatic target. WhiteNoise serves it from the web container (docs/deployment.md).
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
@@ -84,6 +91,27 @@ REST_FRAMEWORK = {
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # TLS ends at Caddy, which sets X-Forwarded-Proto. Gunicorn must only be reachable from it.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SECURE_SSL_REDIRECT", "1") == "1"
+    SECURE_REDIRECT_EXEMPT = [r"^healthz$"]  # container health check calls it over plain HTTP
+    # Short first, raise once HTTPS is confirmed (docs/runbook.md). 0 disables.
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "3600"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 3600
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+
+CSRF_TRUSTED_ORIGINS = [
+    o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o
+]
+# Cap request bodies held in memory. Large uploads stream through the worker (ADR 0010).
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.environ.get("DJANGO_MAX_BODY_BYTES", str(2 * 1024 * 1024)))
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO")},
+}
 
 # ORCID sign-in. Secrets come from the environment only. Defaults point at the sandbox.
 ORCID_BASE_URL = os.environ.get("ORCID_BASE_URL", "https://sandbox.orcid.org")
@@ -124,6 +152,12 @@ SPECTACULAR_SETTINGS = {
     "REDOC_DIST": "SIDECAR",
 }
 
+# Public base URL, e.g. https://submit.immunepolymorphismsociety.org.
+# Used for the OpenAPI "servers" entry. Unset in dev and tests.
+PUBLIC_BASE_URL = os.environ.get("HFX_PUBLIC_BASE_URL", "").rstrip("/")
+if PUBLIC_BASE_URL:
+    SPECTACULAR_SETTINGS["SERVERS"] = [{"url": PUBLIC_BASE_URL, "description": "HFX Submit"}]
+
 # --- Wizard (issue #27). Own block so it merges cleanly with other settings edits. ---
 INSTALLED_APPS += ["django.contrib.staticfiles", "web"]
 # SPDX ids offered in the wizard: the SIP licensing policy section 5.1 list (Board approval
@@ -137,3 +171,9 @@ WIZARD_LICENSES = [
     "CC-BY-ND-4.0",
     "CC-BY-NC-ND-4.0",
 ]
+
+# --- Deployment (issues #47, #48). Task queue per ADR 0013; the worker is its own service. ---
+# shortcut: procrastinate's migrations need PostgreSQL, so it is skipped on the SQLite dev/test
+# default. Enable it in CI when the first task lands (a PostgreSQL service job).
+if "postgresql" in DATABASES["default"]["ENGINE"]:
+    INSTALLED_APPS += ["procrastinate.contrib.django"]
