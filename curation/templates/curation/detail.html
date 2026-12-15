@@ -1,0 +1,54 @@
+{% extends "web/base.html" %}
+{% block title %}Submission {{ s.pk }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'curation:queue' %}">Back to queue</a></p>
+<h1>Submission {{ s.pk }}: {{ s.metadata.title }}</h1>
+{% if messages %}<ul>{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+<p>State: {{ s.get_state_display }}. Owner: {{ s.owner }}. License: {{ s.license|default:"none" }}.</p>
+<p>Fingerprint: <code>{{ fingerprint }}</code></p>
+<p>Researcher authorization:
+{% if s.authorized_by_id %}{{ s.authorized_at|date:"Y-m-d H:i" }} ({{ s.authorized_license }}){% else %}not recorded{% endif %}.
+Curator approval: {% if s.approved_by_id %}{{ s.approved_at|date:"Y-m-d H:i" }}{% else %}not recorded{% endif %}.</p>
+
+<h2>Metadata</h2>
+<p>{{ s.metadata.description }}</p>
+<p>Data reference: {{ s.data_reference|default:"none" }}</p>
+<pre>{{ s.metadata }}</pre>
+
+<h2>Validation and QC</h2>
+{% if validation %}
+<p>Validation: {% if validation.ok %}passed{% else %}failed{% endif %}.</p>
+{% if validation.errors %}<h3>Errors</h3><ul>{% for e in validation.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+{% if validation.warnings %}<h3>Warnings</h3><ul>{% for e in validation.warnings %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+<h3>QC</h3><pre>{{ validation.qc }}</pre>
+<h2>Individual-level data</h2>
+<p>{% if validation.individual_level_data_detected %}Detected. Do not approve.{% else %}Not detected by the automated check. Review the data reference yourself.{% endif %}</p>
+{% else %}<p>No validation result stored.</p>{% endif %}
+
+{% if s.last_error %}<h2>Failed step</h2><p>{{ s.last_error }} (attempts: {{ s.attempt_count }})</p>{% endif %}
+
+{% if can_review %}
+<h2>Review</h2>
+<form method="post" action="{% url 'curation:approve' s.pk %}">{% csrf_token %}
+<input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+<button type="submit">Approve this version</button>
+</form>
+<form method="post" action="{% url 'curation:request-fixes' s.pk %}">{% csrf_token %}
+<label>Reason <textarea name="reason" required></textarea></label>
+<button type="submit">Request fixes</button>
+</form>
+{% endif %}
+{% if can_retry %}
+<form method="post" action="{% url 'curation:retry' s.pk %}">{% csrf_token %}
+<button type="submit">Retry failed step</button>
+</form>
+{% endif %}
+
+<h2>Audit trail</h2>
+<table>
+<tr><th>Time (UTC)</th><th>Actor</th><th>Action</th><th>From</th><th>To</th><th>Details</th></tr>
+{% for e in audit_events %}
+<tr><td>{{ e.timestamp|date:"Y-m-d H:i:s" }}</td><td>{{ e.actor_type }} {{ e.actor_id }}</td><td>{{ e.action }}</td><td>{{ e.from_state }}</td><td>{{ e.to_state }}</td><td>{{ e.details }}</td></tr>
+{% endfor %}
+</table>
+{% endblock %}

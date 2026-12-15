@@ -178,6 +178,9 @@ WIZARD_LICENSES = [
 if "postgresql" in DATABASES["default"]["ENGINE"]:
     INSTALLED_APPS += ["procrastinate.contrib.django"]
 
+# --- Curator dashboard (issue #32). ---
+INSTALLED_APPS += ["curation"]
+
 # --- Zenodo archival (issues #22, #34). Own block so it merges cleanly. ---
 # "sandbox" is the default. A deployment must opt in to "production" explicitly.
 ZENODO_TARGET = os.environ.get("HFX_ZENODO_TARGET", "sandbox")

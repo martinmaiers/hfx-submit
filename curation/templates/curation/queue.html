@@ -1,0 +1,36 @@
+{% extends "web/base.html" %}
+{% block title %}Curation{% endblock %}
+{% block content %}
+<h1>Curation</h1>
+<h2>Awaiting review</h2>
+{% if awaiting %}
+<table>
+<tr><th>#</th><th>Title</th><th>Owner</th><th>Authorized</th><th>Approved</th><th>Updated</th></tr>
+{% for s in awaiting %}
+<tr>
+<td><a href="{% url 'curation:detail' s.pk %}">{{ s.pk }}</a></td>
+<td>{{ s.metadata.title }}</td>
+<td>{{ s.owner }}</td>
+<td>{% if s.authorized_by_id %}yes{% else %}no{% endif %}</td>
+<td>{% if s.approved_by_id %}yes{% else %}no{% endif %}</td>
+<td>{{ s.updated_at|date:"Y-m-d H:i" }}</td>
+</tr>
+{% endfor %}
+</table>
+{% else %}<p>Nothing is waiting for review.</p>{% endif %}
+<h2>Stuck or failed system steps</h2>
+{% if stuck %}
+<table>
+<tr><th>#</th><th>State</th><th>Attempts</th><th>Error</th><th>Updated</th></tr>
+{% for s in stuck %}
+<tr>
+<td><a href="{% url 'curation:detail' s.pk %}">{{ s.pk }}</a></td>
+<td>{{ s.get_state_display }}</td>
+<td>{{ s.attempt_count }}</td>
+<td>{{ s.last_error|default:"no error, no recent progress" }}</td>
+<td>{{ s.updated_at|date:"Y-m-d H:i" }}</td>
+</tr>
+{% endfor %}
+</table>
+{% else %}<p>No stuck steps.</p>{% endif %}
+{% endblock %}
