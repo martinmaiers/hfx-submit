@@ -24,6 +24,7 @@ AUDIT_DETAIL_KEYS = frozenset(
         "issues",
         "validation_passed",
         "individual_level_data_detected",
+        "individual_level_findings",
         "hashes_verified",
         "zenodo_published",
         "phycus_pr",
@@ -84,8 +85,13 @@ def _check_guard(submission: Submission, to: State, details: dict):
     elif (current, to) == (State.VALIDATING, State.READY_FOR_REVIEW):
         if details.get("validation_passed") is not True:
             raise GuardFailed("validation has not passed")
-        if details.get("individual_level_data_detected") is not False:
-            raise GuardFailed("individual-level data check missing or positive")
+        detected = details.get("individual_level_data_detected")
+        if not isinstance(detected, bool):
+            raise GuardFailed("individual-level data check missing")
+        # A flag keeps the submission reviewable, but the findings must travel with it so the
+        # curator sees them (ADR 0011 layer 4). Rejections never reach this transition.
+        if detected and not details.get("individual_level_findings"):
+            raise GuardFailed("individual-level data flagged without findings")
     elif (current, to) == (State.VALIDATING, State.NEEDS_FIXES):
         if not details.get("issues"):
             raise GuardFailed("validation issues are required")
