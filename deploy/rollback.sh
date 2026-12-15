@@ -29,4 +29,5 @@ echo "$version" >.deploy/current
 printf '%s %s rollback\n' "$(date -u +%FT%TZ)" "$version" >>.deploy/history
 echo "rolled back to $version"
 echo "Pre-deploy dumps, if the schema must be restored too:"
-ls -1t backups/*predeploy* 2>/dev/null | head -3 || true
+find backups -maxdepth 1 -name '*predeploy*.dump' -printf '%T@ %p\n' 2>/dev/null \
+  | sort -rn | head -3 | cut -d' ' -f2- || true

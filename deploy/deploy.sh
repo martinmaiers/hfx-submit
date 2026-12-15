@@ -18,6 +18,10 @@ ref="${1:?usage: deploy.sh <git-ref>}"
 app_dir="${APP_DIR:-/srv/hfx-submit}"
 cd "$app_dir"
 
+for cmd in git docker curl sha256sum; do
+  command -v "$cmd" >/dev/null || { echo "missing on the server: $cmd" >&2; exit 1; }
+done
+docker compose version >/dev/null 2>&1 || { echo "missing: docker compose plugin" >&2; exit 1; }
 [ -f deploy/app.env ] || { echo "deploy/app.env is missing (see app.env.example)" >&2; exit 1; }
 [ -f .env ] || { echo ".env is missing (SITE_ADDRESS)" >&2; exit 1; }
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then

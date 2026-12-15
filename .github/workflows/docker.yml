@@ -1,0 +1,90 @@
+name: Docker build smoke test
+
+# Builds the production image and starts db, migrate and web from compose.yaml, the same way
+# deploy/deploy.sh does on the server. Catches missing build or runtime dependencies before merge.
+# Uses throwaway CI-only values; no real secrets.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HFX_VERSION: ci
+      SITE_ADDRESS: localhost
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Lint deploy scripts
+        run: shellcheck deploy/*.sh
+
+      - name: CI-only app.env
+        run: |
+          cat > deploy/app.env <<'EOF'
+          DJANGO_SECRET_KEY=ci-only-not-a-secret-ci-only-not-a-secret-ci-only
+          DJANGO_ALLOWED_HOSTS=localhost
+          DJANGO_CSRF_TRUSTED_ORIGINS=https://localhost
+          DJANGO_SECURE_SSL_REDIRECT=1
+          POSTGRES_USER=hfxsubmit
+          POSTGRES_PASSWORD=ci-only
+          POSTGRES_DB=hfxsubmit
+          DATABASE_URL=postgres://hfxsubmit:ci-only@db:5432/hfxsubmit
+          EOF
+
+      - name: Validate compose files
+        run: |
+          docker compose -f compose.yaml config -q
+          docker compose -f compose.yaml -f compose.dev.yaml config -q
+
+      - name: Build image
+        run: docker compose build web
+
+      - name: Image checks
+        run: |
+          img="hfx-submit:$HFX_VERSION"
+          # git is a build-stage tool only.
+          docker run --rm --entrypoint sh "$img" -c '! command -v git'
+          # The pinned Git dependency is installed and importable.
+          docker run --rm "$img" python -c "import hfx_tools.api, gunicorn, whitenoise, procrastinate"
+          # No server state or secrets were copied in.
+          docker run --rm --entrypoint sh "$img" -c \
+            'test ! -e deploy/app.env && test ! -e backups && test ! -e .deploy'
+          # Production settings pass Django's deployment checks.
+          docker run --rm --env-file deploy/app.env -e DJANGO_SETTINGS_MODULE=config.settings_prod \
+            "$img" python manage.py check --deploy
+
+      - name: Start db, migrate and web
+        run: |
+          docker compose up -d web
+          for _ in $(seq 1 36); do
+            state="$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q web)")"
+            [ "$state" = healthy ] && exit 0
+            sleep 5
+          done
+          echo "web not healthy: $state" >&2
+          exit 1
+
+      - name: Health check
+        run: |
+          docker compose exec -T web python -c "import urllib.request as u; \
+          r = u.Request('http://127.0.0.1:8000/healthz', headers={'Host': 'localhost'}); \
+          assert u.urlopen(r, timeout=5).status == 200"
+          docker compose run --rm migrate python manage.py migrate --check
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color db migrate web
+
+      - name: Clean up
+        if: always()
+        run: docker compose down -v

@@ -1,10 +1,16 @@
 # One image for the web and worker services (docs/deployment.md). No secrets are baked in.
 FROM python:3.13-slim AS build
+# git: uv fetches the pinned hfx-tools Git dependency (ADR 0009). ca-certificates: HTTPS to
+# GitHub. Build stage only; the runtime image below does not get git.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+# --locked: fail if uv.lock does not match pyproject.toml, so the image uses exactly the lock.
+RUN uv sync --locked --no-dev --no-install-project
 
 FROM python:3.13-slim
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
