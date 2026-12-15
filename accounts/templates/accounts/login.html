@@ -1,4 +1,7 @@
-<!doctype html>
-<title>Sign in - HFX Submit</title>
+{% extends "web/base.html" %}
+{% block title %}Sign in - HFX Submit{% endblock %}
+{% block content %}
 <h1>HFX Submit</h1>
-<p><a href="{% url 'orcid-login' %}">Sign in with ORCID</a></p>
+<p>Submit HFX datasets to the Society for Immune Polymorphism.</p>
+<p><a class="button" href="{% url 'orcid-login' %}">Sign in with ORCID</a></p>
+{% endblock %}
