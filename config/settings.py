@@ -177,3 +177,6 @@ WIZARD_LICENSES = [
 # default. Enable it in CI when the first task lands (a PostgreSQL service job).
 if "postgresql" in DATABASES["default"]["ENGINE"]:
     INSTALLED_APPS += ["procrastinate.contrib.django"]
+
+# --- Curator dashboard (issue #32). ---
+INSTALLED_APPS += ["curation"]

@@ -6,3 +6,4 @@ urlpatterns = [
     path("", include("api.urls")),
 ]
 urlpatterns += [path("", include("web.urls"))]
+urlpatterns += [path("", include("curation.urls"))]
