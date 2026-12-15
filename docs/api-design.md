@@ -45,3 +45,24 @@ validate.
   Swagger UI assets load from a CDN (drf-spectacular default). Self-hosting them
   (drf-spectacular-sidecar) is an open choice for R5.
 - New endpoints need serializers with explicit types so `--fail-on-warn` stays green.
+
+## Agent authentication and resources (issues #39, #41)
+
+- A researcher creates a token in a signed-in session (`POST /api/v1/tokens`). The secret
+  (`hfx_...`) is returned once. Only its SHA-256 is stored. Tokens have a name, scopes, an expiry
+  (default 90 days, maximum 365) and can be revoked (`POST /api/v1/tokens/{id}/revoke`). Creation
+  and revocation are written to the account audit log. At most 20 active tokens per user.
+- Send `Authorization: Bearer hfx_...`. The token acts for its owner as an `agent` actor, so the
+  state machine, audit log and ownership rules in `submissions.services` apply unchanged. Only
+  researcher accounts can have tokens, and a token stops working if the owner's role changes.
+- Scopes: `submissions:read` (list, read, validation results), `submissions:write` (create draft,
+  update, submit), `audit:read` (events). There is no scope for authorization or approval, and
+  token management is human-session only (ADR 0012).
+- Endpoints: `GET/POST /submissions`, `GET/PATCH /submissions/{id}`, `POST /submissions/{id}/submit`,
+  `GET /submissions/{id}/validation`, `GET /submissions/{id}/events`, `GET/POST /tokens`.
+  Submissions you cannot see answer 404. Service errors map to 409 `invalid_transition`,
+  422 `guard_failed` and 403 `permission_denied`.
+- `Idempotency-Key` (optional, per user) on `POST /submissions` and `POST /submissions/{id}/submit`:
+  a repeat returns the stored response with `Idempotent-Replayed: true`; the same key with a
+  different request is 422 `idempotency_key_reused`. Failed calls are not stored. Records are not
+  yet expired (shortcut: add a cleanup job when volume matters).
