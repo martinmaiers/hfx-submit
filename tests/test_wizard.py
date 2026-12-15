@@ -42,11 +42,42 @@ def url(s, slug):
     return reverse("wizard", args=[s.pk, slug])
 
 
+DETAILS = {"title": "T", "description": "D"}
+COHORT = {
+    "species": "Homo sapiens",
+    "population_name": "CAU",
+    "country": "US",
+    "cohort_size": "1000",
+}
+METHOD = {
+    "loci": "A, B",
+    "resolution": "g",
+    "method": "EM",
+    "parameters": "iterations=100",
+    "database": "IPD-IMGT/HLA",
+    "database_version": "3.57.0",
+}
+PRODUCER = {"name": "Ada", "organisation": "Org", "email": "ada@example.org"}
+DATA = {"data_reference": "https://example.org/f.csv"}
+LICENSE = {
+    "license": "CC-BY-NC-ND-4.0",
+    "metadata_license": "CC0-1.0",
+    "access_condition": "open",
+    "copyright_holder": "Org",
+}
+STEP_DATA = {
+    "details": DETAILS,
+    "cohort": COHORT,
+    "method": METHOD,
+    "producer": PRODUCER,
+    "data": DATA,
+    "license": LICENSE,
+}
+
+
 def fill(client, s):
-    assert client.post(url(s, "details"), {"title": "T", "description": "D"}).status_code == 302
-    resp = client.post(url(s, "data"), {"data_reference": "https://example.org/f.csv"})
-    assert resp.status_code == 302
-    assert client.post(url(s, "license"), {"license": "CC0-1.0"}).status_code == 302
+    for slug, data in STEP_DATA.items():
+        assert client.post(url(s, slug), data).status_code == 302, slug
 
 
 def new(client):
@@ -93,13 +124,13 @@ def test_start_refused_without_profile(client, user):
 
 def test_steps_persist_and_resume(client):
     s = new(client)
-    client.post(url(s, "details"), {"title": "T", "description": "D"})
+    client.post(url(s, "details"), DETAILS)
     s.refresh_from_db()
-    assert s.metadata == {"title": "T", "description": "D"}
+    assert s.metadata == DETAILS
     # Resume lands on the first incomplete step, even in a fresh session.
     client.logout()
     client.force_login(s.owner)
-    assert client.get(reverse("wizard-resume", args=[s.pk]))["Location"] == url(s, "data")
+    assert client.get(reverse("wizard-resume", args=[s.pk]))["Location"] == url(s, "cohort")
 
 
 def test_cannot_skip_ahead(client):
@@ -125,9 +156,9 @@ def test_data_reference_rejects_non_http(client):
 
 def test_license_must_be_configured(client):
     s = new(client)
-    client.post(url(s, "details"), {"title": "T", "description": "D"})
-    client.post(url(s, "data"), {"data_reference": "https://example.org/f.csv"})
-    assert client.post(url(s, "license"), {"license": "Proprietary"}).status_code == 422
+    fill(client, s)
+    resp = client.post(url(s, "license"), {**LICENSE, "license": "Proprietary"})
+    assert resp.status_code == 422
 
 
 def test_htmx_returns_fragment_and_hx_location(client):
@@ -136,8 +167,8 @@ def test_htmx_returns_fragment_and_hx_location(client):
     frag = client.get(url(s, "details"), **HX)
     assert b"<html" in page.content and b"<html" not in frag.content
     assert b'id="wizard"' in frag.content
-    resp = client.post(url(s, "details"), {"title": "T", "description": "D"}, **HX)
-    assert resp["HX-Location"] == url(s, "data")
+    resp = client.post(url(s, "details"), DETAILS, **HX)
+    assert resp["HX-Location"] == url(s, "cohort")
 
 
 def test_submit_moves_to_validating_with_audit(client):
@@ -213,3 +244,67 @@ def test_other_users_submission_is_404(client, db):
 def test_unknown_step_404(client):
     s = new(client)
     assert client.get(url(s, "nope")).status_code == 404
+
+
+def test_document_passed_to_validation_is_hfx_0_2_0(client, monkeypatch):
+    seen = {}
+
+    def capture(self, metadata):
+        seen["doc"] = metadata
+        return HfxResult(ok=True)
+
+    monkeypatch.setattr(FakeAdapter, "validate", capture)
+    s = new(client)
+    fill(client, s)
+    client.post(url(s, "review"))
+    doc = seen["doc"]
+    assert doc["version"] == "0.2.0" and "title" not in doc
+    m = doc["metadata"]
+    assert m["license"]["identifier"] == "CC-BY-NC-ND-4.0"
+    assert m["metadataLicense"]["identifier"] == "CC0-1.0"
+    assert m["accessRights"] == {"condition": "open"}
+    assert m["attribution"] == {"copyrightHolder": "Org"}
+    assert m["frequencyLocation"] == "https://example.org/f.csv"
+    assert m["outputResolution"] == [
+        {"locus": "A", "resolution": "g"},
+        {"locus": "B", "resolution": "g"},
+    ]
+    assert m["hfeMethod"]["parameters"] == [{"parameter": "iterations", "value": "100"}]
+    assert m["cohortDescription"]["cohortSize"] == 1000
+    assert m["producer"]["email"] == "ada@example.org"
+
+
+def test_steps_resume_from_saved_values(client):
+    s = new(client)
+    fill(client, s)
+    for slug in STEP_DATA:
+        initial = client.get(url(s, slug)).context["form"].initial
+        assert initial, slug
+    assert client.get(url(s, "method")).context["form"].initial["loci"] == "A, B"
+
+
+@pytest.mark.parametrize(
+    ("slug", "bad"),
+    [
+        ("cohort", {"country": "usa"}),
+        ("cohort", {"cohort_size": "0"}),
+        ("method", {"loci": "A, A"}),
+        ("method", {"parameters": "novalue"}),
+        ("method", {"database": "IPD-KIR", "resolution": "g"}),
+        ("producer", {"email": "nope"}),
+        ("license", {"access_condition": "secret"}),
+    ],
+)
+def test_invalid_hfx_fields_rejected(client, slug, bad):
+    s = new(client)
+    fill(client, s)
+    assert client.post(url(s, slug), {**STEP_DATA[slug], **bad}).status_code == 422
+
+
+def test_all_policy_licenses_offered(client):
+    s = new(client)
+    fill(client, s)
+    html = client.get(url(s, "license")).content.decode()
+    for spdx in ("CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "CC-BY-NC-4.0", "CC-BY-ND-4.0"):
+        assert spdx in html
+    assert "CC-BY-NC-ND-4.0" in html and "Not on the Open Definition list" in html
