@@ -1,4 +1,5 @@
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -51,7 +52,10 @@ def _render(request, s, step, form, status=200):
 @login_required
 @require_POST
 def start(request):
-    s = wizard.create_draft(request.user)
+    try:
+        s = wizard.create_draft(request.user, request.headers.get("X-Request-ID", ""))
+    except services.NotPermitted:
+        raise PermissionDenied from None
     return redirect("wizard", pk=s.pk, slug=wizard.STEPS[0].slug)
 
 
