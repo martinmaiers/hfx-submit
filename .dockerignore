@@ -12,3 +12,7 @@ staticfiles
 deploy/app.env
 tests
 docs
+# Server-side state: database dumps and deploy records must never enter an image.
+backups
+.deploy
+deploy/*.env
