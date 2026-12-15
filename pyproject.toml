@@ -17,6 +17,7 @@ dependencies = [
   "gunicorn>=23",
   "procrastinate[django]>=3.12",
   "hfx-tools",
+  "cryptography>=44",
 ]
 
 [dependency-groups]

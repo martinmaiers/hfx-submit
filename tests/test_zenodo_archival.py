@@ -14,8 +14,6 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
 
-pytest.importorskip("cryptography")  # needs the `cryptography` dependency (ADR 0008)
-
 from accounts import credentials  # noqa: E402
 from accounts import zenodo as connections  # noqa: E402
 from accounts.audit import AccountAuditEvent  # noqa: E402
