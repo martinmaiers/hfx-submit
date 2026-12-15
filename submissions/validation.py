@@ -45,6 +45,7 @@ def run_validation(submission: Submission, *, adapter=None, request_id: str = ""
         details={
             "validation_passed": True,
             "individual_level_data_detected": result["individual_level_data_detected"],
+            "individual_level_findings": result["individual_level_findings"],
         },
         request_id=request_id,
     )

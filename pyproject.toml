@@ -47,5 +47,6 @@ select = ["E", "F", "I", "B", "UP", "DJ", "S"]
 
 [tool.uv.sources]
 # ADR 0009: pinned. No hfx-tools release contains `hfx_tools.api` yet (v0.2.0 predates PR #26), so
-# this is the PR #26 merge commit. Replace with the first release tag that includes it.
-hfx-tools = { git = "https://github.com/societyforimmunepolymorphism/hfx-tools", rev = "696ccdd9160e58087add3e8de168ce01bfa406cd" }
+# this is the PR #34 commit (HFX 0.2.0 validation and the individual-level data detector).
+# Replace with the first release tag that includes it.
+hfx-tools = { git = "https://github.com/societyforimmunepolymorphism/hfx-tools", rev = "e61fe6755536f3b0e3bee4c6d8b470a6a052f545" }

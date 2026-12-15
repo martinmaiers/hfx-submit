@@ -24,9 +24,10 @@ class HfxResult:
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     qc: dict = field(default_factory=dict)
-    # shortcut: hfx_tools.api has no individual-level data check yet. This is False unless a
-    # check is added (ADR 0011 layers). Curator review is the backstop until then.
+    # ADR 0011 layers 1 and 2. True when the detector has any finding (reject or flag).
+    # `individual_level_findings` holds each finding as a dict (layer, code, action, reason).
     individual_level_data_detected: bool = False
+    individual_level_findings: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -57,8 +58,25 @@ class HfxToolsAdapter:
                         errors=_messages(report.errors),
                         warnings=_messages(report.warnings),
                     )
+                detection = api.detect_individual_level_data(path)
+                findings = [f.to_dict() for f in detection.findings][:MAX_MESSAGES]
+                if detection.rejected:
+                    reasons = [f["reason"] for f in findings if f["action"] == "reject"]
+                    return HfxResult(
+                        ok=False,
+                        errors=[f"individual-level data: {r}" for r in reasons],
+                        warnings=_messages(report.warnings),
+                        individual_level_data_detected=True,
+                        individual_level_findings=findings,
+                    )
                 qc = api.qc_hfx(path)
-                return HfxResult(ok=True, warnings=_messages(report.warnings), qc=qc)
+                return HfxResult(
+                    ok=True,
+                    warnings=_messages(report.warnings),
+                    qc=qc,
+                    individual_level_data_detected=detection.flagged,
+                    individual_level_findings=findings,
+                )
         except Exception as exc:
             # Class name only: a message from a fetch or parse error may quote remote content.
             raise AdapterError(f"HFX-tools failed: {type(exc).__name__}") from exc

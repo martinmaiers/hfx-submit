@@ -35,7 +35,7 @@ A new version of a published dataset is a new submission linked to the earlier o
 | From | To | Actor | Guard |
 |---|---|---|---|
 | draft | validating | researcher, agent | Required metadata present, data reference set |
-| validating | ready_for_review | system | HFX-tools validation passes, no individual-level data detected |
+| validating | ready_for_review | system | HFX-tools validation passes, no reject finding from the individual-level data detector (flag findings are kept in the audit details for the curator) |
 | validating | needs_fixes | system | Validation failed. Issues stored |
 | needs_fixes | draft | researcher, agent | |
 | ready_for_review | needs_fixes | curator | Reason required |

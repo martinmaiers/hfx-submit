@@ -143,11 +143,26 @@ def test_draft_to_validating_guard(owner, kw):
         {"validation_passed": False, "individual_level_data_detected": False},
         {"validation_passed": True},
         {"validation_passed": True, "individual_level_data_detected": True},
+        {"validation_passed": True, "individual_level_data_detected": "no"},
     ],
 )
 def test_validation_pass_guard(owner, details):
     with pytest.raises(GuardFailed):
         services.transition(make(owner, S.VALIDATING), S.READY_FOR_REVIEW, SYSTEM, details=details)
+
+
+def test_flagged_validation_passes_with_findings(owner):
+    out = services.transition(
+        make(owner, S.VALIDATING),
+        S.READY_FOR_REVIEW,
+        SYSTEM,
+        details={
+            "validation_passed": True,
+            "individual_level_data_detected": True,
+            "individual_level_findings": [{"code": "x", "action": "flag", "reason": "r"}],
+        },
+    )
+    assert out.state == S.READY_FOR_REVIEW
 
 
 def test_needs_fixes_stores_issues_and_requires_them(owner):

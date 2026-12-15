@@ -1,6 +1,8 @@
 """The validation system step and the HFX-tools adapter. No network: the service tests use a
 fake adapter, and the adapter tests run HFX-tools on inline documents only."""
 
+import json
+
 import pytest
 from django.contrib.auth import get_user_model
 
@@ -103,6 +105,53 @@ def test_adapter_valid_document_runs_qc():
     assert result.individual_level_data_detected is False
 
 
+def _doc(rows, cohort_size=2):
+    doc = json.loads(json.dumps(VALID_DOC))
+    doc["metadata"]["cohortDescription"]["cohortSize"] = cohort_size
+    doc["metadata"]["cohortDescription"]["population"][0]["populationSize"] = cohort_size
+    doc["frequencyData"] = rows
+    return doc
+
+
+class _FakeResponse:
+    headers = None
+
+    def __init__(self, body: bytes):
+        self._body = body
+
+    def read(self, n=-1):
+        body, self._body = self._body, b""
+        return body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_adapter_rejects_genotype_rows(monkeypatch, tmp_path):
+    # Only the network is replaced; HFX-tools reads the downloaded file itself.
+    csv = b"haplotype,frequency\nA*01:01+A*02:01,0.6\nA*02:01+A*02:01,0.4\n"
+    monkeypatch.setenv("HFX_TOOLS_CACHE", str(tmp_path))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: _FakeResponse(csv))
+    doc = json.loads(json.dumps(VALID_DOC))
+    del doc["frequencyData"]
+    doc["metadata"]["frequencyLocation"] = "https://example.org/freqs.csv"
+    result = HfxToolsAdapter().validate(doc)
+    assert not result.ok and result.individual_level_data_detected
+    assert any("genotype" in e for e in result.errors)
+    assert result.individual_level_findings[0]["action"] == "reject"
+
+
+def test_adapter_flags_one_row_per_individual_but_stays_ok():
+    rows = [{"haplotype": f"A*{i:02d}:01", "frequency": 0.05} for i in range(1, 21)]
+    result = HfxToolsAdapter().validate(_doc(rows, cohort_size=10))
+    assert result.ok and result.individual_level_data_detected
+    assert {f["action"] for f in result.individual_level_findings} == {"flag"}
+    assert result.qc
+
+
 def test_adapter_reports_invalid_document():
     result = HfxToolsAdapter().validate({"title": "T", "description": "D"})
     assert not result.ok and result.errors and result.qc == {}
@@ -116,3 +165,27 @@ def test_adapter_wraps_unexpected_failure(monkeypatch):
     with pytest.raises(AdapterError) as exc:
         HfxToolsAdapter().validate({})
     assert "secret-path-detail" not in str(exc.value)
+
+
+def test_reject_finding_moves_to_needs_fixes(s):
+    result = HfxResult(
+        ok=False, errors=["individual-level data: genotype"], individual_level_data_detected=True
+    )
+    out = validation.run_validation(s, adapter=FakeAdapter(result))
+    assert out.state == State.NEEDS_FIXES and out.validation_issues == result.errors
+
+
+def test_flag_finding_stays_reviewable_and_is_audited(s):
+    finding = {
+        "layer": "cardinality",
+        "code": "rows_near_cohort_size",
+        "action": "flag",
+        "reason": "r",
+    }
+    result = HfxResult(
+        ok=True, individual_level_data_detected=True, individual_level_findings=[finding]
+    )
+    out = validation.run_validation(s, adapter=FakeAdapter(result))
+    assert out.state == State.READY_FOR_REVIEW
+    ev = AuditEvent.objects.get(submission=s, to_state=State.READY_FOR_REVIEW)
+    assert ev.details["individual_level_findings"] == [finding]
