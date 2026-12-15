@@ -108,6 +108,30 @@ def cleanup_step() -> int:
     return removed
 
 
+RECONCILE_SYSTEM = Actor(ActorType.SYSTEM, "task:reconcile")
+
+
+def reconcile_step() -> int:
+    """Nightly, report only: compare with Zenodo, log a summary, and record each mismatch in the
+    submission's audit log where a curator sees it. Fixing stays a curator's call
+    (`reconcile_publications --apply`). Returns the number of findings."""
+    from collections import Counter
+
+    from . import reconcile
+
+    findings = reconcile.reconcile(apply=False)
+    new = 0
+    for f in findings:
+        s = Submission.objects.filter(pk=f.submission_id).first()
+        if s and services.record_reconcile_finding(s, RECONCILE_SYSTEM, f.kind, f.detail):
+            new += 1
+    kinds = dict(Counter(f.kind for f in findings))
+    log.info(
+        "reconcile (report only): %d finding(s), %d new, by kind %s", len(findings), new, kinds
+    )
+    return len(findings)
+
+
 STEPS = {
     "validate": validate_step,
     "archive": archive_step,

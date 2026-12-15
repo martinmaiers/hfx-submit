@@ -235,6 +235,26 @@ def test_patch_in_system_state_conflicts(ada):
     assert r.status_code == 409 and r.json()["error"]["code"] == "invalid_transition"
 
 
+@pytest.mark.parametrize(
+    "state", [State.READY_FOR_REVIEW, State.AUTHORIZED, State.PUBLISHING, State.PUBLISHED]
+)
+def test_patch_outside_draft_and_needs_fixes_conflicts_and_changes_nothing(ada, state):
+    s = draft(ada)
+    Submission.objects.filter(pk=s.pk).update(state=state)
+    r = agent(ada).patch(f"/api/v1/submissions/{s.pk}", {"license": "x"}, format="json")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "invalid_transition"
+    s.refresh_from_db()
+    assert s.state == state and s.license != "x"
+    assert not AuditEvent.objects.filter(submission=s, action="edit").exists()
+
+
+def test_patch_is_allowed_in_needs_fixes(ada):
+    s = draft(ada)
+    Submission.objects.filter(pk=s.pk).update(state=State.NEEDS_FIXES)
+    r = agent(ada).patch(f"/api/v1/submissions/{s.pk}", {"license": "CC0-1.0"}, format="json")
+    assert r.status_code == 200
+
+
 def test_submit_runs_validation(ada, monkeypatch):
     calls = []
     monkeypatch.setattr("api.views.jobs.enqueue", lambda *a, **k: calls.append(a))

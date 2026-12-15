@@ -6,11 +6,11 @@
 next through `jobs.enqueue`. A curator's `retry_step` re-enqueues whichever step the submission is
 waiting on (`step_for`).
 
-The last hop is a hook for the PHYCUS pull request step (ADR 0015), which is implemented in a
-separate module. Until that module exists a submission stays in `publishing` after Zenodo has
-published, and `status` says so.
+The last hop is a hook for the PHYCUS pull request step (ADR 0015). `submissions/phycus.py`
+provides it by adapting `phycus_pr.run_phycus_step`. If the module were missing, a submission would
+stay in `publishing` after Zenodo has published, and `status` says so.
 
-The PHYCUS step must provide, in `submissions/phycus.py`:
+The PHYCUS step provides, in `submissions/phycus.py`:
 
     def open_pull_request(submission: Submission, *, request_id: str = "") -> str:
         '''Open (or find) the PHYCUS pull request and return its URL. Idempotent. Raise

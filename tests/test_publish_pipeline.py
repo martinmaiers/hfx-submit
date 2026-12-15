@@ -125,6 +125,7 @@ def published_on_zenodo(owner, monkeypatch):
     connections.connect(owner, researcher(owner), TOKEN)
     fake = FakeZenodo()
     run_with(fake, monkeypatch)
+    monkeypatch.setattr(pipeline, "phycus_handler", lambda: None)  # stop after Zenodo
     s = make_authorized(owner)
     jobs.archive_step(s.pk)
     jobs.publish_step(s.pk)
@@ -239,3 +240,26 @@ def test_command_is_a_dry_run_by_default(owner, monkeypatch):
     monkeypatch.setattr(reconcile, "fetch_deposition", lambda *a, **k: None)
     call_command("reconcile_publications", stdout=out)
     assert "deposition_missing" in out.getvalue() and "(dry run)" in out.getvalue()
+
+
+def test_nightly_reconcile_reports_once_and_changes_nothing(owner, monkeypatch, caplog):
+    s, fake = published_on_zenodo(owner, monkeypatch)
+    fake.dep["submitted"], fake.dep["doi"] = True, "10.5072/zenodo.9"  # a DOI mismatch
+    real = reconcile.reconcile
+    modes = []
+    monkeypatch.setattr(
+        reconcile,
+        "reconcile",
+        lambda **kw: modes.append(kw.get("apply")) or real(opener=fake, **kw),
+    )
+    before = Submission.objects.get(pk=s.pk)
+    with caplog.at_level("INFO", logger="submissions.jobs"):
+        assert jobs.reconcile_step() == 1
+    assert modes == [False]  # report only
+    events = s.audit_events.filter(action="reconcile_mismatch")
+    assert [e.details["kind"] for e in events] == ["doi_mismatch"]
+    assert "1 finding(s), 1 new" in caplog.text and TOKEN not in caplog.text
+    after = Submission.objects.get(pk=s.pk)
+    assert (after.state, after.step_progress) == (before.state, before.step_progress)
+    jobs.reconcile_step()  # the same mismatch the next night is not recorded again
+    assert events.count() == 1

@@ -285,15 +285,24 @@ def _open_pr(client, repo, branch, base, title, body):
 # --- the step ---
 
 
-def _fail(submission, message, request_id):
-    services.record_failure(submission, SYSTEM, message, request_id=request_id)
+def _fail(submission, message, request_id, record=True):
+    if record:
+        services.record_failure(submission, SYSTEM, message, request_id=request_id)
     return PhycusResult(ok=False, error=message[:300])
 
 
 def run_phycus_step(
-    submission: Submission, *, client=None, opener=None, request_id: str = ""
+    submission: Submission,
+    *,
+    client=None,
+    opener=None,
+    request_id: str = "",
+    record_failure: bool = True,
 ) -> PhycusResult:
-    """Open (or find) the PHYCUS pull request for a submission in `publishing`."""
+    """Open (or find) the PHYCUS pull request for a submission in `publishing`.
+
+    `record_failure=False` leaves recording to the caller (`submissions.phycus`, whose pipeline
+    step records the failure itself)."""
     submission = Submission.objects.get(pk=submission.pk)
     done = submission.step_progress.get(STEP, {})
     if done.get("pr_url"):
@@ -346,7 +355,7 @@ def run_phycus_step(
             pr_body(submission, plan, submission.step_progress[archival.STEP]),
         )
     except (PhycusError, github_app.GitHubError) as exc:
-        return _fail(submission, f"{type(exc).__name__}: {exc}", request_id)
+        return _fail(submission, f"{type(exc).__name__}: {exc}", request_id, record_failure)
 
     services.record_step_progress(
         submission,

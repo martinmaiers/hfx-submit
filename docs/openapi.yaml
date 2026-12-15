@@ -98,6 +98,8 @@ paths:
           description: ''
     patch:
       operationId: submissions_partial_update
+      description: Edit content. Allowed only in `draft` and `needs_fixes`; any other
+        state is a 409.
       parameters:
       - in: path
         name: id

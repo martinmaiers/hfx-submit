@@ -44,3 +44,9 @@ def upload_task(submission_id: int, scratch_name: str, filename: str, request_id
 @app.task(name="hfx.cleanup_stale", queueing_lock="hfx.cleanup_stale")
 def cleanup_stale_task(timestamp: int) -> None:
     jobs.cleanup_step()
+
+
+@app.periodic(cron="15 3 * * *")  # 03:15 UTC; procrastinate evaluates cron in UTC
+@app.task(name="hfx.reconcile", queueing_lock="hfx.reconcile")
+def reconcile_task(timestamp: int) -> None:
+    jobs.reconcile_step()
