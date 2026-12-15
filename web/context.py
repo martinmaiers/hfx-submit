@@ -13,5 +13,7 @@ def layout(request):
     return {
         "nav_profile": profile,
         "nav_is_staff": bool(profile and profile.role in {Role.CURATOR, Role.ADMINISTRATOR}),
+        # Same rule as submissions.services.create: only researchers may start a submission.
+        "nav_can_submit": bool(profile and profile.role == Role.RESEARCHER),
         "orcid_sandbox": "sandbox" in settings.ORCID_BASE_URL,
     }

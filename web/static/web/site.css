@@ -36,7 +36,10 @@ nav ul { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem 1rem; mar
 nav a, .linklike { color: var(--link); }
 .linklike { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline;
   text-underline-offset: .15em; cursor: pointer; min-height: 0; }
-.signin { margin-left: auto; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+/* The nav takes the remaining width and wraps its own links; the sign-out control never wraps. */
+.bar nav { flex: 1 1 0; min-width: 0; }
+.signin { margin-left: auto; display: flex; align-items: center; gap: .75rem; flex-shrink: 0; }
+.signin button { white-space: nowrap; }
 .site-footer { border-top: 1px solid var(--border); background: var(--surface); color: var(--muted);
   padding: 1rem 0; font-size: .9rem; }
 .site-footer p { margin: .25rem 0; }
@@ -79,7 +82,8 @@ code { overflow-wrap: anywhere; }
 .card { border: 1px solid var(--border); background: var(--surface); border-radius: .4rem; padding: 1rem; margin: 1rem 0; }
 .steps { padding-left: 1.25rem; }
 @media (max-width: 40rem) {
-  .signin { margin-left: 0; }
+  .bar nav { flex-basis: 100%; }
+  .signin { margin-left: 0; flex-wrap: wrap; }
   th, td { padding: .4rem .5rem; }
 }
 @media (prefers-reduced-motion: no-preference) {

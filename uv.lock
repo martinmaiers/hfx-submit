@@ -357,7 +357,7 @@ requires-dist = [
     { name = "drf-spectacular", specifier = ">=0.30.0" },
     { name = "drf-spectacular-sidecar", specifier = ">=2026.10.1" },
     { name = "gunicorn", specifier = ">=23" },
-    { name = "hfx-tools", git = "https://github.com/societyforimmunepolymorphism/hfx-tools?rev=e61fe6755536f3b0e3bee4c6d8b470a6a052f545" },
+    { name = "hfx-tools", git = "https://github.com/societyforimmunepolymorphism/hfx-tools?rev=ab04cf105f3e8664212b0b7691e44b27f5cd2ec8" },
     { name = "procrastinate", extras = ["django"], specifier = ">=3.12" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "whitenoise", specifier = ">=6.9" },
@@ -375,7 +375,7 @@ dev = [
 [[package]]
 name = "hfx-tools"
 version = "0.2.0"
-source = { git = "https://github.com/societyforimmunepolymorphism/hfx-tools?rev=e61fe6755536f3b0e3bee4c6d8b470a6a052f545#e61fe6755536f3b0e3bee4c6d8b470a6a052f545" }
+source = { git = "https://github.com/societyforimmunepolymorphism/hfx-tools?rev=ab04cf105f3e8664212b0b7691e44b27f5cd2ec8#ab04cf105f3e8664212b0b7691e44b27f5cd2ec8" }
 dependencies = [
     { name = "jsonschema" },
 ]

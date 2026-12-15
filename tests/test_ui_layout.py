@@ -146,3 +146,47 @@ def test_detail_shows_reject_button_to_curator(client):
     assert (
         "Reject submission" in client.get(reverse("curation:detail", args=[s.pk])).content.decode()
     )
+
+
+@pytest.mark.parametrize("role", [Role.CURATOR, Role.ADMINISTRATOR])
+def test_new_submission_hidden_for_roles_that_cannot_submit(client, role):
+    login(client, role)
+    for name in ("my-submissions", "home"):
+        body = client.get(reverse(name), follow=True).content.decode()
+        assert reverse("wizard-start") not in body
+    assert client.post(reverse("wizard-start")).status_code == 403
+
+
+def test_new_submission_hidden_without_profile(client):
+    client.force_login(get_user_model().objects.create_user("noprofile"))
+    body = client.get(reverse("my-submissions")).content.decode()
+    assert reverse("wizard-start") not in body
+
+
+def test_new_submission_shown_for_researcher(client):
+    login(client)
+    body = client.get(reverse("my-submissions")).content.decode()
+    assert body.count(reverse("wizard-start")) == 2
+
+
+@pytest.mark.parametrize(
+    ("target", "url"),
+    [
+        ("sandbox", "https://sandbox.zenodo.org/account/settings/applications/"),
+        ("production", "https://zenodo.org/account/settings/applications/"),
+    ],
+)
+def test_zenodo_page_links_token_page_for_target(client, settings, target, url):
+    pytest.importorskip("cryptography")
+    settings.ZENODO_TARGET = target
+    login(client)
+    body = client.get(reverse("zenodo-connection")).content.decode()
+    assert f'href="{url}"' in body
+
+
+def test_signout_does_not_wrap_in_css():
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parent.parent / "web/static/web/site.css").read_text()
+    assert ".signin button { white-space: nowrap; }" in css
+    assert ".bar nav { flex: 1 1 0; min-width: 0; }" in css

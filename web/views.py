@@ -148,4 +148,10 @@ def zenodo_connection(request):
 def _zenodo_context(request):
     from accounts import zenodo
 
-    return {"zenodo": zenodo.status(request.user), "target": zenodo.configured_target()}
+    target = zenodo.configured_target()
+    host = "sandbox.zenodo.org" if target == "sandbox" else "zenodo.org"
+    return {
+        "zenodo": zenodo.status(request.user),
+        "target": target,
+        "token_url": f"https://{host}/account/settings/applications/",
+    }
