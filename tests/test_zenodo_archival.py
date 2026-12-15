@@ -14,7 +14,6 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
 
-
 from accounts import credentials  # noqa: E402
 from accounts import zenodo as connections  # noqa: E402
 from accounts.audit import AccountAuditEvent  # noqa: E402
