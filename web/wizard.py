@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from django import forms
 from django.conf import settings
 
-from submissions import services
+from accounts import services as accounts
+from accounts.models import Profile
+from submissions import services, validation
 from submissions.models import Submission
 from submissions.states import EDITABLE, Actor, ActorType, State
 
@@ -93,8 +95,15 @@ def is_editable(s: Submission) -> bool:
     return State(s.state) in EDITABLE
 
 
-def create_draft(user) -> Submission:
-    return Submission.objects.create(owner=user)
+def create_draft(user, request_id: str = "") -> Submission:
+    """Create a draft through the service layer so the audit event is written.
+
+    Raises `services.NotPermitted` when the account's role may not create a submission."""
+    try:
+        actor = accounts.actor_for_user(user, human_session=True)
+    except Profile.DoesNotExist:
+        raise services.NotPermitted("account has no profile") from None
+    return services.create(user, actor, request_id=request_id)
 
 
 def save_step(s: Submission, step: Step, data: dict, user, request_id: str = "") -> Submission:
@@ -115,4 +124,7 @@ def submit(s: Submission, user, request_id: str = "") -> Submission:
     actor = human_actor(user)
     if State(s.state) == State.NEEDS_FIXES:
         s = services.transition(s, State.DRAFT, actor, request_id=request_id)
-    return services.transition(s, State.VALIDATING, actor, request_id=request_id)
+    s = services.transition(s, State.VALIDATING, actor, request_id=request_id)
+    # shortcut: runs inline in the request. Move to the procrastinate worker (ADR 0013) before
+    # large data is validated; the service is already idempotent and resumable.
+    return validation.run_validation(s, request_id=request_id)

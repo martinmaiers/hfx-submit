@@ -2,4 +2,13 @@
 {% block content %}
 <h1>Submitted</h1>
 <p>Submission {{ submission.pk }} is {{ submission.get_state_display }}.</p>
+{% if submission.state == "validating" and submission.last_error %}
+<p>Validation could not finish. It will be retried.</p>
+{% elif submission.state == "needs_fixes" %}
+<p>Validation found problems to fix:</p>
+<ul>{% for issue in submission.validation_issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+<p><a href="{% url 'wizard-resume' submission.pk %}">Fix and resubmit</a></p>
+{% elif submission.state == "ready_for_review" %}
+<p>Validation passed. The submission awaits authorization and curator review.</p>
+{% endif %}
 {% endblock %}

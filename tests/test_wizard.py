@@ -2,6 +2,8 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
+from accounts.models import Profile, Role
+from integrations.hfx_tools import HfxResult
 from submissions.audit import AuditEvent
 from submissions.models import Submission
 from submissions.states import State
@@ -9,9 +11,25 @@ from submissions.states import State
 HX = {"HTTP_HX_REQUEST": "true"}
 
 
+class FakeAdapter:
+    result = HfxResult(ok=True)
+
+    def validate(self, metadata):
+        return self.result
+
+
+@pytest.fixture(autouse=True)
+def fake_adapter(monkeypatch):
+    """Never run HFX-tools from the wizard tests."""
+    monkeypatch.setattr("submissions.validation.get_adapter", FakeAdapter)
+    return FakeAdapter
+
+
 @pytest.fixture
 def user(db):
-    return get_user_model().objects.create_user("ada", password="x")  # noqa: S106
+    u = get_user_model().objects.create_user("ada", password="x")  # noqa: S106
+    Profile.objects.create(user=u, orcid="0000-0000-0000-0001")
+    return u
 
 
 @pytest.fixture
@@ -47,6 +65,30 @@ def test_start_creates_draft_at_first_step(client, user):
     s = new(client)
     assert s.owner == user and s.state == State.DRAFT
     assert client.get(url(s, "details")).status_code == 200
+
+
+def test_start_writes_create_audit_event(client, user):
+    s = new(client)
+    event = AuditEvent.objects.get(submission=s)
+    assert (event.action, event.actor_type, event.actor_id) == (
+        "create",
+        "researcher",
+        str(user.pk),
+    )
+    assert event.to_state == State.DRAFT
+
+
+@pytest.mark.parametrize("role", [Role.CURATOR, Role.ADMINISTRATOR])
+def test_start_refused_for_non_researcher(client, user, role):
+    Profile.objects.filter(user=user).update(role=role)
+    assert client.post(reverse("wizard-start")).status_code == 403
+    assert Submission.objects.count() == 0 and AuditEvent.objects.count() == 0
+
+
+def test_start_refused_without_profile(client, user):
+    Profile.objects.filter(user=user).delete()
+    assert client.post(reverse("wizard-start")).status_code == 403
+    assert Submission.objects.count() == 0
 
 
 def test_steps_persist_and_resume(client):
@@ -104,8 +146,40 @@ def test_submit_moves_to_validating_with_audit(client):
     resp = client.post(url(s, "review"))
     assert resp["Location"] == reverse("wizard-done", args=[s.pk])
     s.refresh_from_db()
-    assert s.state == State.VALIDATING
+    assert s.state == State.READY_FOR_REVIEW
     assert AuditEvent.objects.filter(submission=s, to_state=State.VALIDATING).exists()
+    assert AuditEvent.objects.filter(
+        submission=s, to_state=State.READY_FOR_REVIEW, actor_type="system"
+    ).exists()
+    assert b"Validation passed" in client.get(resp["Location"]).content
+
+
+def test_failed_validation_shows_issues_and_allows_fixing(client, fake_adapter, monkeypatch):
+    monkeypatch.setattr(fake_adapter, "result", HfxResult(ok=False, errors=["schema: bad field"]))
+    s = new(client)
+    fill(client, s)
+    resp = client.post(url(s, "review"))
+    s.refresh_from_db()
+    assert s.state == State.NEEDS_FIXES
+    assert b"schema: bad field" in client.get(resp["Location"]).content
+    client.post(url(s, "details"), {"title": "T2", "description": "D"})
+    s.refresh_from_db()
+    assert s.state == State.DRAFT
+
+
+def test_adapter_failure_leaves_submission_validating(client, monkeypatch):
+    from integrations.hfx_tools import AdapterError
+
+    def boom(self, metadata):
+        raise AdapterError("HFX-tools failed")
+
+    monkeypatch.setattr(FakeAdapter, "validate", boom)
+    s = new(client)
+    fill(client, s)
+    resp = client.post(url(s, "review"))
+    s.refresh_from_db()
+    assert s.state == State.VALIDATING and s.attempt_count == 1
+    assert b"could not finish" in client.get(resp["Location"]).content
 
 
 def test_not_editable_after_submit(client):
