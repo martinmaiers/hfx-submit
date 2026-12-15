@@ -1,0 +1,291 @@
+/*!
+ * SIP shared style, "Antibody" (option C). Society for Immune Polymorphism.
+ * Version: 1.0.0
+ * Source:  https://github.com/societyforimmunepolymorphism/.github/blob/main/style/sip.css
+ * Vendored from societyforimmunepolymorphism/.github@b04fbcb61fbccf5a3ad607d46717cfd153c15362 (v1.0.0), style/sip.css. Do not edit here.
+ * Plain CSS: no build step, no web fonts, no external requests. Vendor a copy and
+ * keep this header; see style/README.md. Text and button colours meet WCAG 2.1 AA.
+ */
+
+/* ---------- Tokens ---------- */
+:root {
+  color-scheme: light dark;
+
+  /* Logo colours: decorative fills only (stripe, ficus, active-pill). Never body text on white. */
+  --sip-sky: #66d7fc;
+  --sip-orange: #ff922a;
+  --sip-green: #008200;
+  --sip-purple: #9872b2;
+  --sip-lime: #7ffa4d;
+
+  /* Ink shades: safe for text and button backgrounds on light surfaces. */
+  --sip-sky-ink: #0a6a8c;
+  --sip-orange-ink: #a34c00;
+  --sip-green-ink: #006b00;
+  --sip-purple-ink: #5e3f7c;
+
+  /* Surfaces and text */
+  --sip-bg: #ffffff;
+  --sip-surface: #ffffff;
+  --sip-ink: #1f1a29;
+  --sip-muted: #5f5870;
+  --sip-line: #ddd5ea;
+  --sip-field-border: #6d6580;
+  --sip-link: var(--sip-sky-ink);
+  --sip-focus: var(--sip-purple-ink);
+
+  /* Header and footer */
+  --sip-header-bg: #33264a;
+  --sip-header-ink: #ffffff;
+  --sip-header-muted: #cfc6de;
+  --sip-nav-ink: #e6def2;
+  --sip-nav-hover-bg: rgba(255, 255, 255, .14);
+  --sip-pill-on-bg: var(--sip-sky);
+  --sip-pill-on-ink: #10303c;
+  --sip-header-focus: var(--sip-sky);
+  --sip-footer-bg: #f7f4fb;
+
+  /* Buttons */
+  --sip-btn-bg: var(--sip-sky-ink);
+  --sip-btn-ink: #ffffff;
+  --sip-btn2-bg: #fff3e6;
+  --sip-btn2-ink: var(--sip-orange-ink);
+  --sip-btn2-border: #f1c9a0;
+  --sip-danger-bg: #9b1c1c;
+  --sip-danger-ink: #ffffff;
+
+  /* Badges and messages */
+  --sip-ok-bg: #dff3df;    --sip-ok-ink: var(--sip-green-ink);
+  --sip-attn-bg: #ffe9d4;  --sip-attn-ink: var(--sip-orange-ink);
+  --sip-info-bg: #efe6f6;  --sip-info-ink: var(--sip-purple-ink);
+  --sip-err-bg: #fbe4e4;   --sip-err-ink: #8a1515;
+
+  /* Ficus */
+  --sip-ficus-stem: #5a3e1b;
+  --sip-ficus-leaf: #008200;
+  --sip-ficus-leaf2: #2fa52f;
+
+  /* Shape and type */
+  --sip-radius: 12px;
+  --sip-pill: 999px;
+  --sip-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sip-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sip-width: 64rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sip-bg: #16111f;
+    --sip-surface: #211a2e;
+    --sip-ink: #eee9f6;
+    --sip-muted: #bdb4cf;
+    --sip-line: #3d3350;
+    --sip-field-border: #8a7fa0;
+    --sip-link: #7fdcfd;
+    --sip-focus: #7fdcfd;
+
+    --sip-header-bg: #241a38;
+    --sip-footer-bg: #1e1829;
+
+    --sip-btn-bg: #66d7fc;
+    --sip-btn-ink: #0b2530;
+    --sip-btn2-bg: #3a2612;
+    --sip-btn2-ink: #ffb877;
+    --sip-btn2-border: #6b4519;
+    --sip-danger-bg: #ff9b9b;
+    --sip-danger-ink: #2a0707;
+
+    --sip-ok-bg: #17331a;    --sip-ok-ink: #9af09a;
+    --sip-attn-bg: #3d2610;  --sip-attn-ink: #ffb877;
+    --sip-info-bg: #30244a;  --sip-info-ink: #d9c2f0;
+    --sip-err-bg: #3d1616;   --sip-err-ink: #ffc9c9;
+
+    --sip-ficus-stem: #c9a46e;
+    --sip-ficus-leaf: #4fd14f;
+    --sip-ficus-leaf2: #7ffa4d;
+  }
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--sip-bg); color: var(--sip-ink);
+  font: 1rem/1.55 var(--sip-font);
+}
+h1, h2, h3, h4 { line-height: 1.25; font-weight: 800; }
+h1 { font-size: 1.6rem; margin: 0 0 1rem; }
+h2 { font-size: 1.25rem; margin: 2rem 0 .5rem; }
+h3 { font-size: 1.05rem; }
+a { color: var(--sip-link); text-underline-offset: .15em; }
+a:hover { text-decoration-thickness: 2px; }
+code, pre { font-family: var(--sip-mono); }
+code { overflow-wrap: anywhere; }
+pre {
+  background: var(--sip-footer-bg); border: 1px solid var(--sip-line); border-radius: 8px;
+  padding: .75rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+}
+.muted { color: var(--sip-muted); }
+:focus-visible { outline: 3px solid var(--sip-focus); outline-offset: 2px; }
+.sip-wrap, .wrap { max-width: var(--sip-width); margin: 0 auto; padding-left: 1rem; padding-right: 1rem; }
+.sip-wrap.wide { max-width: 80rem; }
+main { padding-top: 1.5rem; padding-bottom: 3rem; min-height: 60vh; }
+.skip {
+  position: absolute; left: -999px; top: 0; z-index: 10; padding: .5rem 1rem;
+  background: var(--sip-bg); color: var(--sip-ink);
+}
+.skip:focus { left: 0; }
+
+/* ---------- Header, stripe, nav ---------- */
+.sip-header { background: var(--sip-header-bg); color: var(--sip-header-ink); }
+.sip-header :focus-visible { outline-color: var(--sip-header-focus); }
+.sip-header a { color: var(--sip-header-ink); }
+.sip-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem;
+  padding-top: .75rem; padding-bottom: .75rem;
+}
+.sip-brand {
+  display: flex; flex-direction: column; line-height: 1.2; text-decoration: none;
+  font-weight: 800; font-size: 1.1rem; letter-spacing: .01em;
+}
+.sip-brand small { font-weight: 400; font-size: .75rem; color: var(--sip-header-muted); }
+.sip-brand span { font-weight: 400; font-size: .8rem; color: var(--sip-header-muted); }
+.sip-stripe {
+  height: 5px;
+  background: linear-gradient(90deg, var(--sip-sky) 0 40%, var(--sip-orange) 40% 60%, var(--sip-green) 60% 80%, var(--sip-purple) 80%);
+}
+/* The nav takes the remaining width. Pills never wrap their text; the row of pills wraps. */
+.sip-nav { flex: 1 1 0; min-width: 0; }
+.sip-nav ul { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; align-items: center; }
+.sip-nav a, .sip-nav .linklike {
+  display: inline-block; white-space: nowrap; padding: .3rem .8rem; border-radius: var(--sip-pill);
+  color: var(--sip-nav-ink); text-decoration: none; font: inherit; font-size: .9rem; line-height: 1.4;
+  background: none; border: 0; min-height: 0; cursor: pointer; font-weight: 400;
+}
+.sip-nav a:hover, .sip-nav .linklike:hover { background: var(--sip-nav-hover-bg); color: var(--sip-header-ink); filter: none; }
+.sip-nav a[aria-current], .sip-nav a.on {
+  background: var(--sip-pill-on-bg); color: var(--sip-pill-on-ink); font-weight: 600;
+}
+.sip-user { margin-left: auto; display: flex; align-items: center; gap: .75rem; flex-shrink: 0; font-size: .9rem; }
+.sip-user form { display: flex; align-items: center; gap: .75rem; margin: 0; }
+.sip-user .btn, .sip-user button { white-space: nowrap; }
+@media (max-width: 40rem) {
+  .sip-nav { flex-basis: 100%; }
+  .sip-user { margin-left: 0; flex-wrap: wrap; }
+}
+
+/* ---------- Banner and messages ---------- */
+.banner, .sip-banner {
+  background: var(--sip-attn-bg); color: var(--sip-attn-ink); text-align: center;
+  padding: .5rem 1rem; border-bottom: 1px solid var(--sip-line); font-size: .9rem;
+}
+.messages { list-style: none; padding: 0; margin: 0 0 1rem; }
+.message {
+  padding: .6rem .9rem; margin-bottom: .5rem; border-radius: 8px; border-left: 4px solid currentColor;
+  background: var(--sip-info-bg); color: var(--sip-info-ink);
+}
+.message.success { background: var(--sip-ok-bg); color: var(--sip-ok-ink); }
+.message.warning { background: var(--sip-attn-bg); color: var(--sip-attn-ink); }
+.message.error { background: var(--sip-err-bg); color: var(--sip-err-ink); }
+
+/* ---------- Buttons ---------- */
+.btn, .button, button {
+  display: inline-block; font: inherit; font-weight: 700; font-size: .9rem; line-height: 1.3; cursor: pointer;
+  padding: .5rem 1.1rem; min-height: 2.5rem; border-radius: var(--sip-pill); text-decoration: none;
+  border: 1px solid var(--sip-btn-bg); background: var(--sip-btn-bg); color: var(--sip-btn-ink);
+}
+.btn.secondary, .btn-secondary, button.secondary, .button.secondary {
+  background: var(--sip-btn2-bg); color: var(--sip-btn2-ink); border-color: var(--sip-btn2-border);
+}
+.btn.danger, button.danger, .button.danger {
+  background: var(--sip-danger-bg); border-color: var(--sip-danger-bg); color: var(--sip-danger-ink);
+}
+.btn.small, button.small, .button.small { min-height: 0; padding: .2rem .7rem; font-size: .82rem; }
+.btn:hover, .button:hover, button:hover { filter: brightness(1.12); }
+.btn[disabled], button[disabled] { opacity: .6; cursor: not-allowed; }
+.linklike {
+  background: none; border: 0; padding: 0; min-height: 0; border-radius: 0; font-weight: 400;
+  color: var(--sip-link); text-decoration: underline; text-underline-offset: .15em;
+}
+.actions { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: flex-start; }
+
+/* ---------- Badges ---------- */
+.badge {
+  display: inline-block; font-size: .78rem; font-weight: 700; line-height: 1.4; padding: .1rem .65rem;
+  border-radius: var(--sip-pill); background: var(--sip-info-bg); color: var(--sip-info-ink); white-space: nowrap;
+}
+.badge.ok { background: var(--sip-ok-bg); color: var(--sip-ok-ink); }
+.badge.attn { background: var(--sip-attn-bg); color: var(--sip-attn-ink); }
+.badge.info { background: var(--sip-info-bg); color: var(--sip-info-ink); }
+.badge.err { background: var(--sip-err-bg); color: var(--sip-err-ink); }
+
+/* ---------- Cards ---------- */
+.card {
+  border: 1px solid var(--sip-line); background: var(--sip-surface); border-radius: var(--sip-radius);
+  padding: 1rem; margin: 1rem 0;
+}
+.card > :first-child { margin-top: 0; }
+.card > :last-child { margin-bottom: 0; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; }
+.card-grid .card { margin: 0; }
+
+/* ---------- Tables ---------- */
+.table-wrap {
+  overflow-x: auto; border: 1px solid var(--sip-line); border-radius: var(--sip-radius); background: var(--sip-surface);
+  margin: .5rem 0 1rem;
+}
+table { border-collapse: collapse; width: 100%; }
+.table-wrap table { margin: 0; }
+th, td { text-align: left; padding: .55rem .75rem; vertical-align: top; }
+th { color: var(--sip-muted); font-weight: 700; background: var(--sip-footer-bg); }
+td, tbody th { border-top: 1px solid var(--sip-line); }
+thead th { border-bottom: 1px solid var(--sip-line); }
+
+/* ---------- Forms ---------- */
+form p { margin: 0 0 1rem; }
+label { display: block; font-weight: 600; margin-bottom: .25rem; }
+input[type=text], input[type=email], input[type=url], input[type=password], input[type=number],
+input[type=search], select, textarea {
+  width: 100%; max-width: 40rem; padding: .5rem .7rem; font: inherit; color: var(--sip-ink);
+  background: var(--sip-bg); border: 1px solid var(--sip-field-border); border-radius: 8px;
+}
+input[type=checkbox], input[type=radio] { width: 1.1rem; height: 1.1rem; margin-right: .4rem; vertical-align: middle; accent-color: var(--sip-sky-ink); }
+label:has(input[type=checkbox]), label:has(input[type=radio]) { font-weight: 400; }
+textarea { min-height: 7rem; }
+.helptext, .help { color: var(--sip-muted); font-size: .9rem; display: block; }
+.errorlist {
+  list-style: none; margin: 0 0 .5rem; padding: .5rem .75rem; background: var(--sip-err-bg);
+  color: var(--sip-err-ink); border-left: 4px solid currentColor; border-radius: 8px;
+}
+.steps { padding-left: 1.25rem; }
+
+/* ---------- Footer and ficus ---------- */
+.sip-footer { background: var(--sip-footer-bg); color: var(--sip-muted); padding: 1rem 0; font-size: .9rem; border-top: 1px solid var(--sip-line); }
+.sip-footer p { margin: .25rem 0; }
+.sip-ficus { width: 14px; height: 14px; vertical-align: -2px; margin-right: .25rem; }
+.sip-ficus .stem { stroke: var(--sip-ficus-stem); }
+.sip-ficus .leaf { fill: var(--sip-ficus-leaf); }
+.sip-ficus .leaf2 { fill: var(--sip-ficus-leaf2); }
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .button, button, a { transition: background-color .15s, filter .15s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* ---------- Print ---------- */
+@media print {
+  :root { --sip-bg: #fff; --sip-surface: #fff; --sip-ink: #000; --sip-muted: #333; --sip-line: #999; --sip-link: #000; }
+  body { font-size: 11pt; background: #fff; color: #000; }
+  .sip-header { background: none; color: #000; border-bottom: 2px solid #000; }
+  .sip-header a, .sip-brand small, .sip-brand span { color: #000; }
+  .sip-nav, .sip-user, .skip, .banner, .controls { display: none !important; }
+  .sip-stripe { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .sip-footer { background: none; color: #000; border-top: 1px solid #000; }
+  .card, .table-wrap { break-inside: avoid; border-color: #999; }
+  .table-wrap { overflow: visible; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; overflow-wrap: anywhere; }
+  .sip-brand::after, .btn::after, .badge::after { content: none !important; }
+  .btn, button, .badge { border: 1px solid #000; background: none !important; color: #000 !important; }
+}

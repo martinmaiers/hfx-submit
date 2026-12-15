@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>{% block title %}HFX Submit{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'web/sip.css' %}">
 <link rel="stylesheet" href="{% static 'web/site.css' %}">
 <script src="{% static 'web/htmx.min.js' %}" defer></script>
 </head>
@@ -13,37 +14,40 @@
 {% if orcid_sandbox %}
 <div class="banner" role="note">Development and test service. Sign-in uses the ORCID sandbox and archives go to the Zenodo sandbox. Do not submit real data.</div>
 {% endif %}
-<header class="site-header">
-<div class="wrap bar">
-<a class="brand" href="{% url 'home' %}"><strong>HFX Submit</strong> <span>Society for Immune Polymorphism</span></a>
-<nav aria-label="Main">
+<header class="sip-header site-header">
+<div class="sip-wrap sip-bar bar">
+<a class="sip-brand" href="{% url 'home' %}">HFX Submit <small>Society for Immune Polymorphism</small></a>
+<nav class="sip-nav" aria-label="Main">
 <ul>
 {% if user.is_authenticated %}
-<li><a href="{% url 'home' %}">Home</a></li>
+<li><a href="{% url 'home' %}"{% if request.resolver_match.view_name == 'home' %} aria-current="page"{% endif %}>Home</a></li>
 {% if nav_can_submit %}<li><form method="post" action="{% url 'wizard-start' %}">{% csrf_token %}<button type="submit" class="linklike">New submission</button></form></li>{% endif %}
-<li><a href="{% url 'my-submissions' %}">My submissions</a></li>
-<li><a href="{% url 'zenodo-connection' %}">Zenodo connection</a></li>
-{% if nav_is_staff %}<li><a href="{% url 'curation:queue' %}">Curation</a></li>{% endif %}
+<li><a href="{% url 'my-submissions' %}"{% if request.resolver_match.view_name == 'my-submissions' %} aria-current="page"{% endif %}>My submissions</a></li>
+<li><a href="{% url 'zenodo-connection' %}"{% if request.resolver_match.view_name == 'zenodo-connection' %} aria-current="page"{% endif %}>Zenodo connection</a></li>
+{% if nav_is_staff %}<li><a href="{% url 'curation:queue' %}"{% if request.resolver_match.view_name == 'curation:queue' %} aria-current="page"{% endif %}>Curation</a></li>{% endif %}
 {% else %}
-<li><a href="{% url 'login' %}">Sign in</a></li>
+<li><a href="{% url 'login' %}"{% if request.resolver_match.view_name == 'login' %} aria-current="page"{% endif %}>Sign in</a></li>
 {% endif %}
 </ul>
 </nav>
 {% if user.is_authenticated %}
-<form class="signin" method="post" action="{% url 'logout' %}">{% csrf_token %}
+<div class="sip-user signin">
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}
 <span>{% if nav_profile %}{{ nav_profile.display_name|default:nav_profile.orcid }}{% else %}{{ user.get_username }}{% endif %}{% if nav_profile %} ({{ nav_profile.get_role_display }}){% endif %}</span>
-<button type="submit" class="secondary">Sign out</button>
+<button type="submit" class="secondary small">Sign out</button>
 </form>
+</div>
 {% endif %}
 </div>
 </header>
-<main id="main" class="wrap" tabindex="-1">
+<div class="sip-stripe" role="presentation"></div>
+<main id="main" class="sip-wrap" tabindex="-1">
 {% if messages %}<ul class="messages" role="status">{% for m in messages %}<li class="message {{ m.level_tag }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
 {% block content %}{% endblock %}
 </main>
-<footer class="site-footer">
-<div class="wrap">
-<p><a href="https://github.com/societyforimmunepolymorphism/.github/blob/main/policies/LICENSING.md">SIP licensing policy</a>
+<footer class="sip-footer site-footer">
+<div class="sip-wrap">
+<p><svg class="sip-ficus" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path class="stem" d="M8 13V6" stroke-width="1.2" fill="none"/><ellipse class="leaf" cx="5.2" cy="6.2" rx="2.6" ry="1.6" transform="rotate(-35 5.2 6.2)"/><ellipse class="leaf2" cx="10.8" cy="5.6" rx="2.6" ry="1.6" transform="rotate(35 10.8 5.6)"/><ellipse class="leaf" cx="8" cy="3.2" rx="1.6" ry="2.4"/><path d="M4.8 11.5h6.4l-.9 3.5H5.7z" fill="#ff922a"/></svg><a href="https://github.com/societyforimmunepolymorphism/.github/blob/main/policies/LICENSING.md">SIP licensing policy</a>
  · <a href="https://github.com/societyforimmunepolymorphism/hfx-submit">Source code</a></p>
 <p>Society for Immune Polymorphism. HFX Submit is a development service.</p>
 </div>
