@@ -200,9 +200,17 @@ def transition(
 
 @transaction.atomic
 def authorize(
-    submission: Submission, actor: Actor, *, license: str, request_id: str = ""
+    submission: Submission,
+    actor: Actor,
+    *,
+    license: str,
+    consents: dict | None = None,
+    request_id: str = "",
 ) -> Submission:
-    """Record the researcher's authorization. Human sessions only, never agents."""
+    """Record the researcher's authorization. Human sessions only, never agents.
+
+    `consents` maps each confirmation the researcher ticked (licensing authority, metadata
+    display) to True. It is stored in the audit event with the fingerprint that was authorized."""
     submission = Submission.objects.select_for_update().get(pk=submission.pk)
     if actor.type != ActorType.RESEARCHER or not actor.human_session:
         raise NotPermitted("authorization requires a human researcher session")
@@ -222,7 +230,7 @@ def authorize(
         actor,
         "authorize",
         submission.state,
-        details={"license": license},
+        details={"license": license, **({"consents": consents} if consents else {})},
         request_id=request_id,
     )
     return _complete_if_both(submission, actor, request_id)
