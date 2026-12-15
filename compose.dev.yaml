@@ -1,0 +1,16 @@
+# Local development override. Never use on the server.
+#   cp deploy/dev.env.example deploy/app.env
+#   SITE_ADDRESS=localhost docker compose -f compose.yaml -f compose.dev.yaml up --build
+# Caddy serves https://localhost with its own local CA. Django is also on 127.0.0.1:8000 only.
+x-dev-env: &dev-env
+  DJANGO_SETTINGS_MODULE: config.settings_dev
+
+services:
+  migrate:
+    environment: *dev-env
+  web:
+    environment: *dev-env
+    ports:
+      - "127.0.0.1:8000:8000"
+  worker:
+    environment: *dev-env
