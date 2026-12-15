@@ -52,3 +52,22 @@ def new_release(
         on_state_change=on_state_change,
         opener=opener,
     )
+
+
+def fetch_deposition(deposition_id: int, *, target: str, token: str, opener=None) -> dict | None:
+    """Read one deposition (GET only). Returns None if Zenodo says it does not exist.
+
+    Used by reconciliation (issue #37). It never writes to Zenodo. `hfx_tools.api` has no
+    read-only call for an arbitrary deposition, so this uses the client it is built on.
+    """
+    from hfx_tools import zenodo as _z
+
+    _, api_base, _ = _z.resolve_target(target, None, None)
+    client = _z.ZenodoClient(api_base, token, opener=opener)
+    try:
+        _, dep = client.request("GET", f"/deposit/depositions/{int(deposition_id)}")
+    except ZenodoError as exc:
+        if getattr(exc, "status", None) == 404:
+            return None
+        raise
+    return dep

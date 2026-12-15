@@ -17,7 +17,7 @@ from django.apps import apps
 from django.conf import settings
 from django.db import transaction
 
-from . import datafiles, services, validation
+from . import datafiles, pipeline, services, validation
 from .models import Submission
 from .states import Actor, ActorType, State
 
@@ -60,7 +60,10 @@ def archive_step(submission_id: int, request_id: str = "") -> None:
         return
     from . import archival  # needs `cryptography`, which not every environment has yet
 
-    _retry_if_failed(archival.archive(s, request_id=request_id))
+    result = archival.archive(s, request_id=request_id)
+    _retry_if_failed(result)
+    if State(result.state) == State.ARCHIVED:
+        pipeline.enqueue_next(result, request_id=request_id)  # publish
 
 
 def publish_step(submission_id: int, request_id: str = "") -> None:
@@ -69,7 +72,10 @@ def publish_step(submission_id: int, request_id: str = "") -> None:
         return
     from . import archival
 
-    _retry_if_failed(archival.publish_record(s, request_id=request_id))
+    result = archival.publish_record(s, request_id=request_id)
+    _retry_if_failed(result)
+    if State(result.state) == State.PUBLISHING and pipeline.zenodo_published(result):
+        pipeline.enqueue_next(result, request_id=request_id)  # phycus_pr, once that step exists
 
 
 def upload_step(submission_id: int, scratch_name: str, filename: str, request_id: str = "") -> None:
@@ -106,6 +112,7 @@ STEPS = {
     "validate": validate_step,
     "archive": archive_step,
     "publish": publish_step,
+    pipeline.PHYCUS_STEP: pipeline.phycus_step,
     "upload": upload_step,
 }
 

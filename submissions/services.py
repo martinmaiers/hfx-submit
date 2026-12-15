@@ -266,10 +266,18 @@ def _complete_if_both(submission: Submission, actor: Actor, request_id: str) -> 
         and submission.authorized_fingerprint == fp
         and submission.approved_fingerprint == fp
     ):
-        return transition(
+        submission = transition(
             submission, State.AUTHORIZED, actor, request_id=request_id, _internal=True
         )
+        _enqueue_next(submission, request_id)  # archive; both parties are done, in either order
     return submission
+
+
+def _enqueue_next(submission: Submission, request_id: str) -> None:
+    """Start the job the submission waits on, after the surrounding transaction commits."""
+    from . import pipeline
+
+    transaction.on_commit(lambda: pipeline.enqueue_next(submission, request_id=request_id))
 
 
 @transaction.atomic
@@ -391,6 +399,7 @@ def retry_step(submission: Submission, actor: Actor, *, request_id: str = "") ->
         details={"attempt": submission.attempt_count},
         request_id=request_id,
     )
+    _enqueue_next(submission, request_id)
     return submission
 
 
