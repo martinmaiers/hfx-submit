@@ -7,7 +7,7 @@ installed (PostgreSQL). Enqueue through `jobs.enqueue`, which adds the per-submi
 from procrastinate import RetryStrategy
 from procrastinate.contrib.django import app
 
-from . import jobs
+from . import jobs, pipeline
 
 # Expected failures (Zenodo, network, a missing token) back off from 30 s: 30, 60, 120, 240 s.
 RETRY = RetryStrategy(
@@ -28,6 +28,11 @@ def archive_task(submission_id: int, request_id: str = "") -> None:
 @app.task(name="hfx.publish", retry=RETRY)
 def publish_task(submission_id: int, request_id: str = "") -> None:
     jobs.publish_step(submission_id, request_id)
+
+
+@app.task(name="hfx.phycus_pr", retry=RETRY)
+def phycus_pr_task(submission_id: int, request_id: str = "") -> None:
+    pipeline.phycus_step(submission_id, request_id)
 
 
 @app.task(name="hfx.upload")
