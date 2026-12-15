@@ -108,3 +108,13 @@ def test_cleanup_is_periodic():
     assert any(
         t.task.name == "hfx.cleanup_stale" for t in app.periodic_registry.periodic_tasks.values()
     )
+
+
+@needs_queue
+def test_reconcile_is_periodic_at_0315_utc():
+    from procrastinate.contrib.django import app
+
+    tasks = [
+        t for t in app.periodic_registry.periodic_tasks.values() if t.task.name == "hfx.reconcile"
+    ]
+    assert len(tasks) == 1 and tasks[0].cron == "15 3 * * *"

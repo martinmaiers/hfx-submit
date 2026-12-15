@@ -12,7 +12,7 @@ from accounts.models import ApiToken, Profile
 from accounts.services import actor_for_agent, actor_for_user
 from submissions import jobs, permissions, services
 from submissions.models import Submission
-from submissions.states import Actor, State
+from submissions.states import EDITABLE, Actor, State
 
 from . import idempotency
 from .permissions import HasScope, IsHumanSession
@@ -123,6 +123,7 @@ class SubmissionDetail(ScopedView, generics.GenericAPIView):
 
     @extend_schema(request=SubmissionWriteSerializer, responses={200: SubmissionSerializer})
     def patch(self, request, pk):
+        """Edit content. Allowed only in `draft` and `needs_fixes`; any other state is a 409."""
         submission = _visible(request, pk)
         data = SubmissionWriteSerializer(data=request.data, partial=True)
         data.is_valid(raise_exception=True)
@@ -132,6 +133,7 @@ class SubmissionDetail(ScopedView, generics.GenericAPIView):
             submission,
             actor_of(request),
             request_id=request_id_of(request),
+            only_in=EDITABLE,  # the API edits drafts only; the web wizard may also reopen
             **data.validated_data,
         )
         return Response(SubmissionSerializer(submission).data)

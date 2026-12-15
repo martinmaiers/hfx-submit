@@ -281,16 +281,25 @@ def _enqueue_next(submission: Submission, request_id: str) -> None:
 
 
 @transaction.atomic
-def edit(submission: Submission, actor: Actor, *, request_id: str = "", **fields) -> Submission:
+def edit(
+    submission: Submission,
+    actor: Actor,
+    *,
+    request_id: str = "",
+    only_in: frozenset | None = None,
+    **fields,
+) -> Submission:
     """Edit content. After ready_for_review this returns the submission to draft and voids
-    authorization. Later states are not editable."""
+    authorization. Later states are not editable. `only_in` narrows the states that may edit (the
+    REST API passes `EDITABLE`, so it never voids an authorization as a side effect)."""
     unknown = set(fields) - EDITABLE_FIELDS
     if unknown:
         raise ValueError(f"not editable: {', '.join(sorted(unknown))}")
     submission = Submission.objects.select_for_update().get(pk=submission.pk)
     _check_actor(submission, actor, frozenset({ActorType.RESEARCHER, ActorType.AGENT}))
     current = State(submission.state)
-    if current not in EDITABLE and current not in EDIT_VOIDS_AUTHORIZATION:
+    allowed = EDITABLE | EDIT_VOIDS_AUTHORIZATION
+    if current not in (allowed if only_in is None else only_in & allowed):
         raise InvalidTransition(f"submission cannot be edited in {current}")
     for name, value in fields.items():
         setattr(submission, name, value)
@@ -378,6 +387,23 @@ def record_failure(
         request_id=request_id,
     )
     return submission
+
+
+@transaction.atomic
+def record_reconcile_finding(submission: Submission, actor: Actor, kind: str, detail: str) -> bool:
+    """Show a curator a mismatch the nightly reconcile found. State and progress stay as they are.
+
+    Writes one `reconcile_mismatch` audit event, unless the latest one for this submission says the
+    same thing (the job runs every night and must not repeat itself). Returns True when it wrote."""
+    submission = Submission.objects.select_for_update().get(pk=submission.pk)
+    if actor.type != ActorType.SYSTEM:
+        raise NotPermitted("only the system records reconcile findings")
+    details = {"kind": kind, "detail": detail[:MAX_ERROR_LENGTH]}
+    last = submission.audit_events.filter(action="reconcile_mismatch").last()
+    if last and last.details == details:
+        return False
+    _audit(submission, actor, "reconcile_mismatch", submission.state, details=details)
+    return True
 
 
 @transaction.atomic
