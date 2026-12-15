@@ -1,5 +1,6 @@
 import json
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
@@ -7,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
+from accounts.services import actor_for_user
 from submissions import services
 from submissions.hfx_metadata import build_document
 from submissions.models import Submission
@@ -111,3 +113,39 @@ def _redirect(request, url):
 @login_required
 def done(request, pk):
     return render(request, "web/done.html", {"submission": _own(request, pk)})
+
+
+@login_required
+def my_submissions(request):
+    items = Submission.objects.filter(owner=request.user).order_by("-updated_at")
+    return render(request, "web/my_submissions.html", {"submissions": items})
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def zenodo_connection(request):
+    """Paste, replace or delete the Zenodo token. The token is never rendered back or logged."""
+    # Imported here because accounts.zenodo needs `cryptography`, which pyproject does not list
+    # yet. Importing at module level would break every web page where it is missing.
+    from accounts import zenodo
+
+    if request.method == "POST":
+        actor = actor_for_user(request.user, human_session=True)
+        if request.POST.get("action") == "disconnect":
+            zenodo.disconnect(request.user, actor)
+            messages.success(request, "Zenodo connection removed. Revoke the token at zenodo.org.")
+        else:
+            try:
+                zenodo.connect(request.user, actor, request.POST.get("token", ""))
+            except zenodo.InvalidToken:
+                messages.error(request, "That does not look like a valid Zenodo token.")
+                return render(request, "web/zenodo.html", _zenodo_context(request), status=422)
+            messages.success(request, "Zenodo connected. The token is stored encrypted.")
+        return redirect("zenodo-connection")
+    return render(request, "web/zenodo.html", _zenodo_context(request))
+
+
+def _zenodo_context(request):
+    from accounts import zenodo
+
+    return {"zenodo": zenodo.status(request.user), "target": zenodo.configured_target()}

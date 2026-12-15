@@ -1,12 +1,52 @@
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>{% block title %}HFX Submit{% endblock %}</title>
-{% load static %}
+<link rel="stylesheet" href="{% static 'web/site.css' %}">
 <script src="{% static 'web/htmx.min.js' %}" defer></script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
+{% if orcid_sandbox %}
+<div class="banner" role="note">Development and test service. Sign-in uses the ORCID sandbox and archives go to the Zenodo sandbox. Do not submit real data.</div>
+{% endif %}
+<header class="site-header">
+<div class="wrap bar">
+<a class="brand" href="{% url 'home' %}"><strong>HFX Submit</strong> <span>Society for Immune Polymorphism</span></a>
+<nav aria-label="Main">
+<ul>
+{% if user.is_authenticated %}
+<li><a href="{% url 'home' %}">Home</a></li>
+<li><form method="post" action="{% url 'wizard-start' %}">{% csrf_token %}<button type="submit" class="linklike">New submission</button></form></li>
+<li><a href="{% url 'my-submissions' %}">My submissions</a></li>
+<li><a href="{% url 'zenodo-connection' %}">Zenodo connection</a></li>
+{% if nav_is_staff %}<li><a href="{% url 'curation:queue' %}">Curation</a></li>{% endif %}
+{% else %}
+<li><a href="{% url 'login' %}">Sign in</a></li>
+{% endif %}
+</ul>
+</nav>
+{% if user.is_authenticated %}
+<form class="signin" method="post" action="{% url 'logout' %}">{% csrf_token %}
+<span>{% if nav_profile %}{{ nav_profile.display_name|default:nav_profile.orcid }}{% else %}{{ user.get_username }}{% endif %}{% if nav_profile %} ({{ nav_profile.get_role_display }}){% endif %}</span>
+<button type="submit" class="secondary">Sign out</button>
+</form>
+{% endif %}
+</div>
+</header>
+<main id="main" class="wrap" tabindex="-1">
+{% if messages %}<ul class="messages" role="status">{% for m in messages %}<li class="message {{ m.level_tag }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
 {% block content %}{% endblock %}
+</main>
+<footer class="site-footer">
+<div class="wrap">
+<p><a href="https://github.com/societyforimmunepolymorphism/.github/blob/main/policies/LICENSING.md">SIP licensing policy</a>
+ · <a href="https://github.com/societyforimmunepolymorphism/hfx-submit">Source code</a></p>
+<p>Society for Immune Polymorphism. HFX Submit is a development service.</p>
+</div>
+</footer>
 </body>
 </html>

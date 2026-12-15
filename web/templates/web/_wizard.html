@@ -1,5 +1,5 @@
 <div id="wizard">
-<nav aria-label="Steps"><ol>
+<nav aria-label="Steps"><ol class="steps">
 {% for item in steps %}
 <li>{% if item.reachable %}<a href="{% url 'wizard' submission.pk item.step.slug %}"
  hx-get="{% url 'wizard' submission.pk item.step.slug %}" hx-target="#wizard" hx-swap="outerHTML"

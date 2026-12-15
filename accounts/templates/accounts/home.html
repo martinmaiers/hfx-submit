@@ -1,5 +1,10 @@
-<!doctype html>
-<title>HFX Submit</title>
+{% extends "web/base.html" %}
+{% block title %}Home - HFX Submit{% endblock %}
+{% block content %}
 <h1>Welcome, {{ profile.display_name }}</h1>
 <p>ORCID iD: {{ profile.orcid }}</p>
-<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+<div class="actions">
+<form method="post" action="{% url 'wizard-start' %}">{% csrf_token %}<button type="submit">Start a new submission</button></form>
+<a class="button" href="{% url 'my-submissions' %}">My submissions</a>
+</div>
+{% endblock %}

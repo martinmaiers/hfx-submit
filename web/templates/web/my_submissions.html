@@ -1,0 +1,23 @@
+{% extends "web/base.html" %}
+{% block title %}My submissions - HFX Submit{% endblock %}
+{% block content %}
+<h1>My submissions</h1>
+{% if submissions %}
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">#</th><th scope="col">Title</th><th scope="col">State</th><th scope="col">Updated</th></tr></thead>
+<tbody>
+{% for s in submissions %}
+<tr>
+<td><a href="{% url 'wizard-resume' s.pk %}">{{ s.pk }}</a></td>
+<td>{{ s.metadata.title|default:"Untitled" }}</td>
+<td>{{ s.get_state_display }}</td>
+<td>{{ s.updated_at|date:"Y-m-d H:i" }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table></div>
+{% else %}
+<p>You have no submissions yet.</p>
+{% endif %}
+<form method="post" action="{% url 'wizard-start' %}">{% csrf_token %}<button type="submit">New submission</button></form>
+{% endblock %}

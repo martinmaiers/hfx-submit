@@ -114,6 +114,17 @@ def request_fixes(request, pk):
 
 @login_required
 @require_POST
+def reject(request, pk):
+    reason = request.POST.get("reason", "").strip()
+
+    def call(s, actor, rid):
+        services.transition(s, State.REJECTED, actor, reason=reason, request_id=rid)
+
+    return _act(request, pk, call, "Submission rejected.")
+
+
+@login_required
+@require_POST
 def retry(request, pk):
     def call(s, actor, rid):
         services.retry_step(s, actor, request_id=rid)

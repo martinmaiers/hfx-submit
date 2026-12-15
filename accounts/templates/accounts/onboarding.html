@@ -1,5 +1,7 @@
-<!doctype html>
-<title>Welcome - HFX Submit</title>
+{% extends "web/base.html" %}
+{% block title %}Welcome - HFX Submit{% endblock %}
+{% block content %}
 <h1>Complete your profile</h1>
 <p>ORCID iD: {{ orcid }}</p>
 <form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Continue</button></form>
+{% endblock %}

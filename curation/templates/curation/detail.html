@@ -3,7 +3,6 @@
 {% block content %}
 <p><a href="{% url 'curation:queue' %}">Back to queue</a></p>
 <h1>Submission {{ s.pk }}: {{ s.metadata.title }}</h1>
-{% if messages %}<ul>{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
 <p>State: {{ s.get_state_display }}. Owner: {{ s.owner }}. License: {{ s.license|default:"none" }}.</p>
 <p>Fingerprint: <code>{{ fingerprint }}</code></p>
 <p>Researcher authorization:
@@ -29,14 +28,20 @@ Curator approval: {% if s.approved_by_id %}{{ s.approved_at|date:"Y-m-d H:i" }}{
 
 {% if can_review %}
 <h2>Review</h2>
+<div class="actions">
 <form method="post" action="{% url 'curation:approve' s.pk %}">{% csrf_token %}
 <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
 <button type="submit">Approve this version</button>
 </form>
 <form method="post" action="{% url 'curation:request-fixes' s.pk %}">{% csrf_token %}
 <label>Reason <textarea name="reason" required></textarea></label>
-<button type="submit">Request fixes</button>
+<button type="submit" class="secondary">Request fixes</button>
 </form>
+<form method="post" action="{% url 'curation:reject' s.pk %}">{% csrf_token %}
+<label>Rejection reason <textarea name="reason" required></textarea></label>
+<button type="submit" class="danger">Reject submission</button>
+</form>
+</div>
 {% endif %}
 {% if can_retry %}
 <form method="post" action="{% url 'curation:retry' s.pk %}">{% csrf_token %}
@@ -45,10 +50,10 @@ Curator approval: {% if s.approved_by_id %}{{ s.approved_at|date:"Y-m-d H:i" }}{
 {% endif %}
 
 <h2>Audit trail</h2>
-<table>
+<div class="table-wrap"><table>
 <tr><th>Time (UTC)</th><th>Actor</th><th>Action</th><th>From</th><th>To</th><th>Details</th></tr>
 {% for e in audit_events %}
 <tr><td>{{ e.timestamp|date:"Y-m-d H:i:s" }}</td><td>{{ e.actor_type }} {{ e.actor_id }}</td><td>{{ e.action }}</td><td>{{ e.from_state }}</td><td>{{ e.to_state }}</td><td>{{ e.details }}</td></tr>
 {% endfor %}
-</table>
+</table></div>
 {% endblock %}

@@ -4,7 +4,7 @@
 <h1>Curation</h1>
 <h2>Awaiting review</h2>
 {% if awaiting %}
-<table>
+<div class="table-wrap"><table>
 <tr><th>#</th><th>Title</th><th>Owner</th><th>Authorized</th><th>Approved</th><th>Updated</th></tr>
 {% for s in awaiting %}
 <tr>
@@ -16,11 +16,11 @@
 <td>{{ s.updated_at|date:"Y-m-d H:i" }}</td>
 </tr>
 {% endfor %}
-</table>
+</table></div>
 {% else %}<p>Nothing is waiting for review.</p>{% endif %}
 <h2>Stuck or failed system steps</h2>
 {% if stuck %}
-<table>
+<div class="table-wrap"><table>
 <tr><th>#</th><th>State</th><th>Attempts</th><th>Error</th><th>Updated</th></tr>
 {% for s in stuck %}
 <tr>
@@ -31,6 +31,6 @@
 <td>{{ s.updated_at|date:"Y-m-d H:i" }}</td>
 </tr>
 {% endfor %}
-</table>
+</table></div>
 {% else %}<p>No stuck steps.</p>{% endif %}
 {% endblock %}
