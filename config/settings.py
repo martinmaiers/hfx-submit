@@ -173,8 +173,8 @@ WIZARD_LICENSES = [
 ]
 
 # --- Deployment (issues #47, #48). Task queue per ADR 0013; the worker is its own service. ---
-# shortcut: procrastinate's migrations need PostgreSQL, so it is skipped on the SQLite dev/test
-# default. Enable it in CI when the first task lands (a PostgreSQL service job).
+# procrastinate's migrations need PostgreSQL, so on the SQLite fallback the queue is not installed
+# and `submissions.jobs.enqueue` runs each step inline. CI and production use PostgreSQL.
 if "postgresql" in DATABASES["default"]["ENGINE"]:
     INSTALLED_APPS += ["procrastinate.contrib.django"]
 
@@ -187,3 +187,6 @@ ZENODO_TARGET = os.environ.get("HFX_ZENODO_TARGET", "sandbox")
 # Credential encryption keys (ADR 0008): "key_id:base64-of-32-bytes" pairs, comma separated. The
 # first key encrypts, all keys decrypt. Environment only, apart from the database and backups.
 CREDENTIAL_KEYS = os.environ.get("HFX_CREDENTIAL_KEYS", "")
+
+# Run background steps inline instead of through the queue. Always on without procrastinate.
+HFX_TASKS_EAGER = os.environ.get("HFX_TASKS_EAGER", "") == "1"

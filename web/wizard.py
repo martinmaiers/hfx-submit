@@ -11,7 +11,7 @@ from django.http import QueryDict
 
 from accounts import services as accounts
 from accounts.models import Profile
-from submissions import datafiles, hfx_metadata, services, validation
+from submissions import datafiles, hfx_metadata, jobs, services
 from submissions.models import Submission
 from submissions.states import EDITABLE, Actor, ActorType, State
 
@@ -400,6 +400,6 @@ def submit(s: Submission, user, request_id: str = "") -> Submission:
     if State(s.state) == State.NEEDS_FIXES:
         s = services.transition(s, State.DRAFT, actor, request_id=request_id)
     s = services.transition(s, State.VALIDATING, actor, request_id=request_id)
-    # shortcut: runs inline in the request. Move to the procrastinate worker (ADR 0013) before
-    # large data is validated; the service is already idempotent and resumable.
-    return validation.run_validation(s, request_id=request_id)
+    # Queued on PostgreSQL (ADR 0013); runs inline on the SQLite fallback.
+    jobs.enqueue("validate", s.pk, request_id=request_id)
+    return Submission.objects.get(pk=s.pk)
