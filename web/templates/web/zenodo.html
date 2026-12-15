@@ -12,7 +12,7 @@ The token is stored encrypted and is never shown again.</p>
 <form method="post">{% csrf_token %}
 <p><label for="id_token">Zenodo personal access token</label>
 <input type="password" name="token" id="id_token" autocomplete="off" required maxlength="200">
-<span class="help">Create one at zenodo.org with the deposit:write and deposit:actions scopes. Pasting a new token replaces the old one.</span></p>
+<span class="help">Create one at <a href="{{ token_url }}" rel="noopener">{{ token_url }}</a> with the deposit:write and deposit:actions scopes. Pasting a new token replaces the old one.</span></p>
 <button type="submit">{% if zenodo.connected %}Replace token{% else %}Connect{% endif %}</button>
 </form>
 {% if zenodo.connected %}

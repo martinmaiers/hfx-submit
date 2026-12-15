@@ -4,7 +4,7 @@
 <h1>Welcome, {{ profile.display_name }}</h1>
 <p>ORCID iD: {{ profile.orcid }}</p>
 <div class="actions">
-<form method="post" action="{% url 'wizard-start' %}">{% csrf_token %}<button type="submit">Start a new submission</button></form>
+{% if nav_can_submit %}<form method="post" action="{% url 'wizard-start' %}">{% csrf_token %}<button type="submit">Start a new submission</button></form>{% endif %}
 <a class="button" href="{% url 'my-submissions' %}">My submissions</a>
 </div>
 {% endblock %}

@@ -20,7 +20,7 @@
 <ul>
 {% if user.is_authenticated %}
 <li><a href="{% url 'home' %}">Home</a></li>
-<li><form method="post" action="{% url 'wizard-start' %}">{% csrf_token %}<button type="submit" class="linklike">New submission</button></form></li>
+{% if nav_can_submit %}<li><form method="post" action="{% url 'wizard-start' %}">{% csrf_token %}<button type="submit" class="linklike">New submission</button></form></li>{% endif %}
 <li><a href="{% url 'my-submissions' %}">My submissions</a></li>
 <li><a href="{% url 'zenodo-connection' %}">Zenodo connection</a></li>
 {% if nav_is_staff %}<li><a href="{% url 'curation:queue' %}">Curation</a></li>{% endif %}
