@@ -127,6 +127,10 @@ LOGIN_URL = "login"
 INSTALLED_APPS += ["api", "drf_spectacular", "drf_spectacular_sidecar"]
 REST_FRAMEWORK.update(
     {
+        "DEFAULT_AUTHENTICATION_CLASSES": [
+            "rest_framework.authentication.SessionAuthentication",
+            "api.authentication.ApiTokenAuthentication",
+        ],
         "EXCEPTION_HANDLER": "api.errors.exception_handler",
         "DEFAULT_PAGINATION_CLASS": "api.pagination.DefaultCursorPagination",
         "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],

@@ -12,6 +12,7 @@ paths:
       - me
       security:
       - cookieAuth: []
+      - bearerAuth: []
       responses:
         '200':
           content:
@@ -19,8 +20,431 @@ paths:
               schema:
                 $ref: '#/components/schemas/Me'
           description: ''
+  /api/v1/submissions:
+    get:
+      operationId: submissions_list
+      description: List the caller's submissions, or create a draft.
+      parameters:
+      - name: cursor
+        required: false
+        in: query
+        description: The pagination cursor value.
+        schema:
+          type: string
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - submissions
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSubmissionList'
+          description: ''
+    post:
+      operationId: submissions_create
+      description: List the caller's submissions, or create a draft.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Repeat the call with the same key to get the first response back.
+      tags:
+      - submissions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmissionWrite'
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+          description: ''
+  /api/v1/submissions/{id}:
+    get:
+      operationId: submissions_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - submissions
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+          description: ''
+    patch:
+      operationId: submissions_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - submissions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSubmissionWrite'
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+          description: ''
+  /api/v1/submissions/{id}/events:
+    get:
+      operationId: submissions_events_list
+      description: The submission's audit log, read-only.
+      parameters:
+      - name: cursor
+        required: false
+        in: query
+        description: The pagination cursor value.
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - submissions
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditEventList'
+          description: ''
+  /api/v1/submissions/{id}/submit:
+    post:
+      operationId: submissions_submit_create
+      description: Move a draft (or a submission needing fixes) to validation. Safe
+        to repeat.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Repeat the call with the same key to get the first response back.
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - submissions
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+          description: ''
+  /api/v1/submissions/{id}/validation:
+    get:
+      operationId: submissions_validation_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - submissions
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationResult'
+          description: ''
+  /api/v1/tokens:
+    get:
+      operationId: tokens_list
+      description: 'Your API tokens. Human session only: an agent token cannot mint
+        or list tokens.'
+      parameters:
+      - name: cursor
+        required: false
+        in: query
+        description: The pagination cursor value.
+        schema:
+          type: string
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - tokens
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedApiTokenList'
+          description: ''
+    post:
+      operationId: tokens_create
+      description: 'Your API tokens. Human session only: an agent token cannot mint
+        or list tokens.'
+      tags:
+      - tokens
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiTokenCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTokenCreated'
+          description: ''
+  /api/v1/tokens/{id}/revoke:
+    post:
+      operationId: tokens_revoke_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - tokens
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiToken'
+          description: ''
 components:
   schemas:
+    ActorTypeEnum:
+      enum:
+      - researcher
+      - agent
+      - curator
+      - administrator
+      - system
+      type: string
+      description: |-
+        * `researcher` - Researcher
+        * `agent` - Agent
+        * `curator` - Curator
+        * `administrator` - Administrator
+        * `system` - System
+    ApiToken:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        prefix:
+          type: string
+          readOnly: true
+        scopes:
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_used_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - expires_at
+      - id
+      - last_used_at
+      - name
+      - prefix
+      - revoked_at
+      - scopes
+    ApiTokenCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScopesEnum'
+          minItems: 1
+        lifetime_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+          default: 90
+      required:
+      - name
+      - scopes
+    ApiTokenCreated:
+      type: object
+      description: Returned once, on creation. The secret is never stored or shown
+        again.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        prefix:
+          type: string
+          readOnly: true
+        scopes:
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_used_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        secret:
+          type: string
+          readOnly: true
+      required:
+      - created_at
+      - expires_at
+      - id
+      - last_used_at
+      - name
+      - prefix
+      - revoked_at
+      - scopes
+      - secret
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        timestamp:
+          type: string
+          format: date-time
+          readOnly: true
+        actor_type:
+          allOf:
+          - $ref: '#/components/schemas/ActorTypeEnum'
+          readOnly: true
+        actor_id:
+          type: string
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        from_state:
+          type: string
+          readOnly: true
+        to_state:
+          type: string
+          readOnly: true
+        fingerprint:
+          type: string
+          readOnly: true
+        details:
+          readOnly: true
+        request_id:
+          type: string
+          readOnly: true
+      required:
+      - action
+      - actor_id
+      - actor_type
+      - details
+      - fingerprint
+      - from_state
+      - id
+      - request_id
+      - timestamp
+      - to_state
     Me:
       type: object
       properties:
@@ -35,7 +459,210 @@ components:
       required:
       - id
       - username
+    PaginatedApiTokenList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiToken'
+    PaginatedAuditEventList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+    PaginatedSubmissionList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Submission'
+    PatchedSubmissionWrite:
+      type: object
+      description: Fields an owner may set. `partial=True` for PATCH.
+      properties:
+        metadata:
+          type: object
+          additionalProperties: {}
+        data_reference:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 2000
+          - type: string
+            maxLength: 0
+        license:
+          type: string
+          maxLength: 100
+    ScopesEnum:
+      enum:
+      - submissions:read
+      - submissions:write
+      - audit:read
+      type: string
+      description: |-
+        * `submissions:read` - submissions:read
+        * `submissions:write` - submissions:write
+        * `audit:read` - audit:read
+    StateEnum:
+      enum:
+      - draft
+      - validating
+      - needs_fixes
+      - ready_for_review
+      - authorized
+      - archiving
+      - archived
+      - publishing
+      - published
+      - rejected
+      - withdrawn
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `validating` - Validating
+        * `needs_fixes` - Needs Fixes
+        * `ready_for_review` - Ready For Review
+        * `authorized` - Authorized
+        * `archiving` - Archiving
+        * `archived` - Archived
+        * `publishing` - Publishing
+        * `published` - Published
+        * `rejected` - Rejected
+        * `withdrawn` - Withdrawn
+    Submission:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/StateEnum'
+          readOnly: true
+        metadata:
+          readOnly: true
+        data_reference:
+          type: string
+          format: uri
+          readOnly: true
+        license:
+          type: string
+          readOnly: true
+        next_actions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - data_reference
+      - id
+      - license
+      - metadata
+      - next_actions
+      - state
+      - updated_at
+    SubmissionWrite:
+      type: object
+      description: Fields an owner may set. `partial=True` for PATCH.
+      properties:
+        metadata:
+          type: object
+          additionalProperties: {}
+        data_reference:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 2000
+          - type: string
+            maxLength: 0
+        license:
+          type: string
+          maxLength: 100
+    ValidationResult:
+      type: object
+      properties:
+        state:
+          type: string
+        passed:
+          type: boolean
+          nullable: true
+          description: Null until validation has finished.
+        issues:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        individual_level_data_detected:
+          type: boolean
+        individual_level_findings:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - individual_level_data_detected
+      - individual_level_findings
+      - issues
+      - passed
+      - state
+      - warnings
   securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Per-user API token.
     cookieAuth:
       type: apiKey
       in: cookie
