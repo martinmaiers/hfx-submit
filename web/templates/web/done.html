@@ -10,5 +10,6 @@
 <p><a href="{% url 'wizard-resume' submission.pk %}">Fix and resubmit</a></p>
 {% elif submission.state == "ready_for_review" %}
 <p>Validation passed. The submission awaits authorization and curator review.</p>
+<p><a href="{% url 'authorize' submission.pk %}">Review and authorize</a></p>
 {% endif %}
 {% endblock %}

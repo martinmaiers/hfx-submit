@@ -1,0 +1,46 @@
+{% extends "web/base.html" %}
+{% block title %}Authorize submission {{ submission.pk }}{% endblock %}
+{% block content %}
+<h1>Authorize license and publication</h1>
+<p>Submission {{ submission.pk }} is {{ submission.get_state_display }}.</p>
+
+<h2>License</h2>
+{% if license.id %}
+<p>{{ license.name }} ({{ license.id }}){% if license.url %}, <a href="{{ license.url }}">{{ license.url }}</a>{% endif %}</p>
+{% if license.note %}<p>{{ license.note }}</p>{% endif %}
+{% else %}
+<p>No license is selected. <a href="{% url 'wizard-resume' submission.pk %}">Choose one in the wizard</a>.</p>
+{% endif %}
+
+<h2>Metadata</h2>
+<pre>{{ metadata_json }}</pre>
+
+<h2>Files</h2>
+{% if files %}
+<table>
+<tr><th>Name</th><th>SHA-256</th><th>MD5</th></tr>
+{% for f in files %}<tr><td>{{ f.name }}</td><td>{{ f.sha256 }}</td><td>{{ f.md5 }}</td></tr>{% endfor %}
+</table>
+{% else %}
+<p>No file hashes recorded.{% if submission.data_reference %} Data reference: {{ submission.data_reference }}{% endif %}</p>
+{% endif %}
+
+<p>Content fingerprint (SHA-256): <code>{{ fingerprint }}</code></p>
+
+{% if authorized %}
+<p>You authorized this content{% if submission.authorized_at %} on {{ submission.authorized_at|date:"c" }}{% endif %}.
+{% if approved %}A curator has approved it.{% else %}It awaits curator approval.{% endif %}</p>
+{% elif authorizable and license.id %}
+<form method="post">
+{% csrf_token %}
+{{ form.non_field_errors }}
+{{ form.fingerprint }}
+{% for f in form.visible_fields %}
+<p>{{ f.errors }}<label>{{ f }} {{ f.label }}</label></p>
+{% endfor %}
+<button type="submit">Authorize</button>
+</form>
+{% else %}
+<p>This submission cannot be authorized in its current state.</p>
+{% endif %}
+{% endblock %}
