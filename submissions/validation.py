@@ -8,6 +8,7 @@ running again. An adapter failure keeps the state and goes to `record_failure`.
 from integrations.hfx_tools import AdapterError, get_adapter
 
 from . import services
+from .hfx_metadata import build_document
 from .models import Submission
 from .states import Actor, ActorType, State
 
@@ -22,7 +23,7 @@ def run_validation(submission: Submission, *, adapter=None, request_id: str = ""
     result = submission.step_progress.get(STEP)
     if result is None:
         try:
-            outcome = (adapter or get_adapter()).validate(submission.metadata)
+            outcome = (adapter or get_adapter()).validate(build_document(submission))
         except AdapterError as exc:
             return services.record_failure(submission, SYSTEM, str(exc), request_id=request_id)
         submission = services.record_step_progress(

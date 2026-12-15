@@ -1,3 +1,5 @@
+import json
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
@@ -6,6 +8,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from submissions import services
+from submissions.hfx_metadata import build_document
 from submissions.models import Submission
 
 from . import wizard
@@ -25,6 +28,7 @@ def _step(slug):
 
 def _context(s, step, form):
     return {
+        "document": json.dumps(build_document(s), indent=2) if step.slug == "review" else "",
         "submission": s,
         "step": step,
         "form": form,
@@ -87,7 +91,7 @@ def wizard_step(request, pk, slug):
         if step.slug == "review":
             wizard.submit(s, request.user, request.headers.get("X-Request-ID", ""))
             return _redirect(request, reverse("wizard-done", args=[s.pk]))
-        s = wizard.save_step(s, step, form.cleaned_data, request.user)
+        s = wizard.save_step(s, form, request.user)
     except services.TransitionError as exc:
         form.add_error(None, str(exc))
         return _render(request, s, step, form, status=409)

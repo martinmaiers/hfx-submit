@@ -24,6 +24,8 @@
 <dt>Data</dt><dd>{{ submission.data_reference }}</dd>
 <dt>License</dt><dd>{{ submission.license }}</dd>
 </dl>
+<p>HFX metadata that will be validated:</p>
+<pre>{{ document }}</pre>
 <button type="submit">Submit for validation</button>
 {% else %}
 {{ form.as_p }}

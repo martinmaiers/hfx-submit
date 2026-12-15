@@ -93,3 +93,13 @@ through `integrations.hfx_tools` only (ADR 0009, pinned in `pyproject.toml`), st
 `record_step_progress`, then moves to `ready_for_review` or `needs_fixes` as the system actor. An
 adapter failure goes to `record_failure` and the submission stays `validating`. The wizard calls it
 inline for now; the worker (ADR 0013) will call the same function.
+
+## HFX metadata (issue #81)
+
+The wizard collects the fields HFX 0.2.0 requires (cohort, resolution, method, nomenclature,
+producer, data location) plus license, metadata license, `accessRights` and `attribution`.
+`Submission.metadata` keeps `title`, `description` and the collected fragments under `hfx`.
+`submissions.hfx_metadata.build_document` assembles the HFX document, taking `frequencyLocation`
+from the data reference and `license` from `Submission.license`. `run_validation` passes that
+document to the adapter. Not collected yet: `derivedFrom`, per-locus resolution, population
+subdivisions, custom licenses. Individual-level data detection is still the adapter stub.
