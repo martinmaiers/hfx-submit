@@ -10,7 +10,7 @@
 <tr>
 <td><a href="{% url 'wizard-resume' s.pk %}">{{ s.pk }}</a></td>
 <td>{{ s.metadata.title|default:"Untitled" }}</td>
-<td>{{ s.get_state_display }}</td>
+<td><span class="badge">{{ s.get_state_display }}</span></td>
 <td>{{ s.updated_at|date:"Y-m-d H:i" }}</td>
 </tr>
 {% endfor %}
