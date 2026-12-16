@@ -14,7 +14,9 @@ that stores credentials. Builds on `auth.md` and `architecture.md`.
 | GitHub App private key | SIP | Environment or SSM, never the database | Until rotated |
 | GitHub installation token | App, minted per use | Memory only, never persisted | About 1 hour |
 | Zenodo personal token (R3) | Researcher | Database, encrypted | Until the user disconnects |
-| Zenodo OAuth access and refresh tokens (R4) | Researcher | Database, encrypted | Per Zenodo expiry |
+| Zenodo OAuth access and refresh tokens (R4) | Researcher | Database, encrypted, separate ciphertexts | Access token per Zenodo's stated lifetime, renewed through the refresh token until the user disconnects |
+| Zenodo OAuth client secrets (sandbox and production) | SIP | Environment (`deploy/app.env`), never the database | Until rotated |
+| OAuth `state` | Browser session | Django session, one use, 10 minutes | Until the callback |
 | Agent API token (R5) | Researcher | Database, hash only | Expiring, revocable |
 | Session cookie | Browser | Django session | Session |
 
@@ -47,7 +49,8 @@ that stores credentials. Builds on `auth.md` and `architecture.md`.
 | `DJANGO_SECRET_KEY` | On exposure | Replace and deploy. Sessions are invalidated, which is acceptable |
 | GitHub App private key | On exposure, or yearly | Generate a second key in GitHub, deploy, delete the old key |
 | ORCID client secret | On exposure, or yearly | Issue a new one, deploy, revoke the old one |
-| Researcher Zenodo token | Researcher's choice | Researcher pastes a new token, the old ciphertext is overwritten |
+| Researcher Zenodo token | Researcher's choice | Researcher pastes a new token or connects again, the old ciphertext is overwritten |
+| Zenodo OAuth client secret | On exposure, or yearly | Generate a new secret in the Zenodo application, set it in `app.env`, redeploy. Researchers stay connected. On exposure also delete the application's authorizations or recreate it, then every researcher connects again |
 | Database password | On exposure, or yearly | Change in PostgreSQL and the environment, restart |
 
 Rotation steps are recorded in an operations runbook once the instance exists.
@@ -89,5 +92,6 @@ privately to SIP maintainers.
 ## Open questions
 
 - Environment file versus SSM Parameter Store for production (tied to the deployment decision).
-- Whether the Zenodo personal-token scope can be narrowed below `deposit:write` and `deposit:actions`.
+- Zenodo has no narrower scope that allows publishing, so `deposit:write` and `deposit:actions` stay the minimum for both OAuth and pasted tokens.
+- Zenodo has no token revocation endpoint. Disconnecting deletes the ciphertexts here and the researcher removes the application on Zenodo.
 - Which person or role holds the GitHub App key and ORCID client secret for SIP.

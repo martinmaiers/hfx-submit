@@ -71,6 +71,33 @@ Generate secrets with `python3 -c "import secrets; print(secrets.token_urlsafe(5
 Use a different value for each secret. Until the production ORCID app is registered, keep
 `ORCID_BASE_URL` on the sandbox.
 
+## Zenodo OAuth applications (issue #23)
+
+One application per Zenodo server, registered by the operator. Agents never see these secrets.
+
+1. Sign in to **sandbox.zenodo.org**, open **Account, Applications, Developer applications, New**
+   (<https://sandbox.zenodo.org/account/settings/applications/>).
+2. Name `HFX Submit (sandbox)`, website `https://submit.immunepolymorphismsociety.org`, redirect
+   URI exactly `https://submit.immunepolymorphismsociety.org/auth/zenodo/callback/`,
+   client type **Confidential**. Save, then copy the client id and secret.
+3. On the server, put them in `/srv/hfx-submit/deploy/app.env` (mode 600):
+   `HFX_ZENODO_SANDBOX_CLIENT_ID`, `HFX_ZENODO_SANDBOX_CLIENT_SECRET`, and
+   `HFX_ZENODO_REDIRECT_URI` as above. Keep `HFX_ZENODO_TARGET=sandbox` and `HFX_CREDENTIAL_KEYS` set.
+   Redeploy (`deploy/deploy.sh main`). Store the secret in the SIP password manager.
+4. **Test on the sandbox first**: sign in as a researcher, open Zenodo connection, press
+   *Connect to Zenodo*, approve on sandbox.zenodo.org, and check the page says connected. Run a
+   submission to the archived step and confirm the draft appears in your *sandbox* Zenodo account
+   (not published). Check expiry: the page shows the connection stays valid after the access token's
+   lifetime (the next archival step refreshes it).
+5. **Only after the sandbox works**, repeat on **zenodo.org** (`HFX Submit`), set
+   `HFX_ZENODO_PRODUCTION_CLIENT_ID` and `HFX_ZENODO_PRODUCTION_CLIENT_SECRET`, and switch
+   `HFX_ZENODO_TARGET=production`. Production also needs the PHYCUS and publication gates
+   described elsewhere in this runbook. Researchers who connected on the sandbox connect again.
+6. Rotate a secret: generate a new one in the Zenodo application, edit `app.env`, redeploy.
+
+If `app.env` has an id without its secret, or a callback that is not `https://`, the production
+settings refuse to start (a clear error in `docker compose logs web`).
+
 ## TLS
 
 Caddy gets a Let's Encrypt certificate for `submit.immunepolymorphismsociety.org` on first start and renews it on its own. It
