@@ -465,7 +465,7 @@ def test_archival_refreshes_an_expired_token_and_uses_the_new_one(owner, fake_oa
     expire(owner)
     sub, fake = make_authorized(owner), FakeZenodo()
     sub = archival.archive(sub, fetch=fake_fetch, opener=fake)
-    assert sub.state == State.ARCHIVED
+    assert sub.state == State.ARCHIVED, sub.last_error
     assert fake.seen_tokens == {f"Bearer {ACCESS2}"}
     assert fake_oauth.refreshes == [REFRESH]
     dump = str(list(Submission.objects.values())) + str(list(AccountAuditEvent.objects.values()))
