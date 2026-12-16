@@ -56,10 +56,22 @@ def cfg(settings):
     settings.ZENODO_OAUTH_REDIRECT_URI = REDIRECT
 
 
+def valid_orcid(n: int) -> str:
+    """A well-formed ORCID iD with a correct checksum (ISO 7064 mod 11-2) for any number."""
+    base = f"{n:015d}"
+    total = 0
+    for ch in base:
+        total = (total + int(ch)) * 2
+    check = (12 - total % 11) % 11
+    digits = base + ("X" if check == 10 else str(check))
+    return "-".join(digits[i : i + 4] for i in range(0, 16, 4))
+
+
 def make_user(name, role=Role.RESEARCHER, orcid=None):
     user = get_user_model().objects.create_user(name)
+    # Primary keys differ between SQLite and PostgreSQL, and archival validates the iD.
     Profile.objects.create(
-        user=user, orcid=orcid or f"0000-0000-0000-{user.pk:04d}", role=role, onboarded=True
+        user=user, orcid=orcid or valid_orcid(user.pk), role=role, onboarded=True
     )
     return user
 
@@ -448,6 +460,12 @@ def test_disconnect_deletes_everything_and_never_calls_zenodo(owner, monkeypatch
     assert connections.disconnect(owner, human(owner)) is True
     assert not ZenodoConnection.objects.filter(user=owner).exists()
     assert AccountAuditEvent.objects.get(action="credential_deleted").details["method"] == "oauth"
+
+
+def test_the_orcid_helper_matches_the_apps_checksum():
+    from integrations.orcid import is_valid_orcid
+
+    assert all(is_valid_orcid(valid_orcid(n)) for n in range(1, 400))
 
 
 def test_status_never_contains_a_credential(owner):
