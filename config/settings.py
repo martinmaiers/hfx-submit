@@ -193,5 +193,23 @@ ZENODO_TARGET = os.environ.get("HFX_ZENODO_TARGET", "sandbox")
 # first key encrypts, all keys decrypt. Environment only, apart from the database and backups.
 CREDENTIAL_KEYS = os.environ.get("HFX_CREDENTIAL_KEYS", "")
 
+# --- Zenodo OAuth (issue #23). One OAuth application per Zenodo server, registered by the ---
+# --- operator. A deployment uses the application for its HFX_ZENODO_TARGET. Environment only. ---
+ZENODO_OAUTH = {
+    "sandbox": {
+        "client_id": os.environ.get("HFX_ZENODO_SANDBOX_CLIENT_ID", ""),
+        "client_secret": os.environ.get("HFX_ZENODO_SANDBOX_CLIENT_SECRET", ""),
+    },
+    "production": {
+        "client_id": os.environ.get("HFX_ZENODO_PRODUCTION_CLIENT_ID", ""),
+        "client_secret": os.environ.get("HFX_ZENODO_PRODUCTION_CLIENT_SECRET", ""),
+    },
+}
+# Registered with Zenodo as the application's redirect URI, identical for both applications:
+# https://submit.immunepolymorphismsociety.org/auth/zenodo/callback/
+ZENODO_OAUTH_REDIRECT_URI = os.environ.get("HFX_ZENODO_REDIRECT_URI") or (
+    f"{PUBLIC_BASE_URL or 'http://localhost:8000'}/auth/zenodo/callback/"
+)
+
 # Run background steps inline instead of through the queue. Always on without procrastinate.
 HFX_TASKS_EAGER = os.environ.get("HFX_TASKS_EAGER", "") == "1"

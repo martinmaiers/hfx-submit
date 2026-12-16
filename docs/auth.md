@@ -1,6 +1,6 @@
 # Account onboarding and delegated authentication
 
-Status: proposed (issue #8). No production OAuth application is registered yet.
+Status: proposed (issue #8). ORCID and Zenodo OAuth applications are registered by the operator, and their secrets live only in the server's `deploy/app.env`.
 
 ## Goals
 
@@ -20,10 +20,60 @@ Sandbox ORCID is used in development and CI. Production registration needs SIP a
 | Phase | Mechanism |
 |---|---|
 | R3 | The user pastes a personal Zenodo access token with `deposit:write` and `deposit:actions`. Stored encrypted, scoped to the submission workflow, deletable by the user at any time |
-| R4 | Zenodo OAuth2 authorization code flow where supported, replacing token paste. Tokens refreshed or re-requested as needed |
+| R4 (issue #23) | **Connect to Zenodo**: OAuth 2.0 authorization code flow with a SIP-registered confidential application. Token paste stays as the fallback |
 
 Deposits are created under the researcher's own Zenodo account so the researcher owns the record.
+Neither connection method lets the app publish on its own: archiving needs the researcher's
+authorization and the curator's approval of the same fingerprint (ADR 0012), whatever the method.
 SIP curation of a Zenodo community is an open question (see `open-questions.md`).
+
+### OAuth flow (issue #23)
+
+Zenodo runs InvenioRDM, so its OAuth server is Invenio-OAuth2Server on both `zenodo.org` and
+`sandbox.zenodo.org`. Checked on 2026-12-15 against the live servers and the server source:
+
+| Endpoint | Result |
+|---|---|
+| `GET /oauth/authorize` | Redirects a signed-out visitor to Zenodo's login, then asks for approval. Used with `response_type=code` |
+| `POST /oauth/token` | Form body with `client_id` and `client_secret`. Grants: `authorization_code` and `refresh_token`. An unknown `client_id` answers 404 |
+| `/oauth/revoke` | Does not exist (404), and the server defines no revocation route |
+| PKCE | Not enforced by the server, so not used. `state` protects the flow |
+
+Steps:
+
+1. **Connect to Zenodo** is a POST (CSRF-protected). The server makes a random `state` (256 bits), keeps
+   it in the researcher's session with their account, the Zenodo target and the time, and redirects to
+   `/oauth/authorize` with `client_id`, `response_type=code`, the fixed `redirect_uri`
+   `https://submit.immunepolymorphismsociety.org/auth/zenodo/callback/` and the scopes
+   `deposit:write deposit:actions`. These are the least that allow creating, uploading and publishing.
+2. Zenodo redirects the researcher to the callback with `code` and `state` (or `error`).
+3. The callback requires the same signed-in researcher. It removes the state from the session (one use,
+   whatever the outcome), then checks it with a constant-time comparison, the account, the target and a
+   10-minute limit. A failure answers 400, exchanges nothing and is audited. An `error` (the researcher
+   said no) stores nothing.
+4. The code is exchanged at `/oauth/token` from the server, with the client secret in the request body
+   over TLS. The response must be a bearer token with a sane lifetime and, if Zenodo reports scopes,
+   both required scopes. Anything else is refused and nothing is stored.
+5. The access token and the refresh token are encrypted separately (AES-256-GCM, ADR 0008), each bound to
+   the account and to its own label, so neither decrypts in the other's place or in another account's row.
+
+**Separate applications.** SIP registers one confidential application on `sandbox.zenodo.org` and
+one on `zenodo.org`, both with the redirect URI above. A deployment uses the application for its
+`HFX_ZENODO_TARGET` (sandbox unless set to `production`). A stored connection is tied to the
+target that issued it and is not used for the other.
+
+**Expiry and refresh.** Zenodo states a lifetime with each access token. Two minutes before it ends,
+the archival step refreshes it (one worker at a time, the row locked) and stores the new pair,
+including a rotated refresh token. If Zenodo refuses the refresh, the connection is marked invalid
+and the researcher connects again. An outage leaves it valid so a retry can work. A token with no
+refresh token that has expired is also marked invalid.
+
+**Disconnect.** Disconnecting deletes both ciphertexts here. Zenodo has no revocation endpoint, so the
+page tells the researcher to remove the application under *Authorized applications* on Zenodo.
+
+**Audit** (account audit log, never a token): `credential_connected` (method, scope, target),
+`credential_refreshed`, `credential_invalid`, `credential_deleted`, `credential_used`,
+`oauth_denied`, `oauth_state_rejected`, `oauth_failed`.
 
 ## GitHub
 

@@ -2,23 +2,40 @@
 {% block title %}Zenodo connection - HFX Submit{% endblock %}
 {% block content %}
 <h1>Zenodo connection</h1>
-<p>Archives are uploaded to the Zenodo <strong>{{ target }}</strong> server using your personal access token.
-The token is stored encrypted and is never shown again.</p>
+<p>Archives are uploaded to the Zenodo <strong>{{ target }}</strong> server. The deposit is created in
+<em>your</em> Zenodo account, so you own the record. Connecting does not publish anything: you authorize each
+submission yourself, and a curator approves it, before it is published.</p>
 {% if zenodo.connected %}
-<p>Status: connected ({{ zenodo.target }}){% if not zenodo.valid %}. <strong>Zenodo rejected the stored token. Paste a new one.</strong>{% endif %}</p>
+<p>Status: connected to {{ zenodo.target }} {% if zenodo.oauth %}with Zenodo sign-in{% else %}with a personal access token{% endif %}.
+{% if not zenodo.valid %}<strong>Zenodo rejected the saved authorization. Connect again.</strong>{% endif %}
+{% if zenodo.oauth and zenodo.expires_at and zenodo.valid %}<span class="help">The access renews itself before it expires.</span>{% endif %}</p>
 {% else %}
 <p>Status: not connected.</p>
 {% endif %}
+
+{% if oauth_available %}
+<h2>Connect with Zenodo</h2>
+<p>You sign in on Zenodo and approve two permissions: create and upload to your deposits
+(<code>deposit:write</code>), and publish them (<code>deposit:actions</code>). Your Zenodo password never reaches this site.</p>
+<form method="post" action="{% url 'zenodo-oauth-start' %}">{% csrf_token %}
+<button type="submit">{% if zenodo.connected %}Reconnect to Zenodo{% else %}Connect to Zenodo{% endif %}</button>
+</form>
+{% endif %}
+
+<details{% if not oauth_available %} open{% endif %}>
+<summary>{% if oauth_available %}Or paste a personal access token{% else %}Paste a personal access token{% endif %}</summary>
 <form method="post">{% csrf_token %}
 <p><label for="id_token">Zenodo personal access token</label>
 <input type="password" name="token" id="id_token" autocomplete="off" required maxlength="200">
 <span class="help">Create one at <a href="{{ token_url }}" rel="noopener">{{ token_url }}</a> with the deposit:write and deposit:actions scopes. Pasting a new token replaces the old one.</span></p>
-<button type="submit">{% if zenodo.connected %}Replace token{% else %}Connect{% endif %}</button>
+<button type="submit">{% if zenodo.connected %}Replace with this token{% else %}Save token{% endif %}</button>
 </form>
+</details>
+
 {% if zenodo.connected %}
 <form method="post">{% csrf_token %}
 <input type="hidden" name="action" value="disconnect">
-<p class="help">Disconnecting deletes the stored token. Zenodo cannot revoke it for you, so also revoke it at zenodo.org.</p>
+<p class="help">Disconnecting deletes the stored tokens here. Zenodo cannot revoke them for us: remove HFX Submit under Authorized applications (or delete the personal token) at <a href="{{ token_url }}" rel="noopener">{{ token_url }}</a>.</p>
 <button type="submit" class="danger">Disconnect</button>
 </form>
 {% endif %}

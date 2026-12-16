@@ -132,8 +132,18 @@ def zenodo_connection(request):
     if request.method == "POST":
         actor = actor_for_user(request.user, human_session=True)
         if request.POST.get("action") == "disconnect":
+            was_oauth = zenodo.status(request.user).get("oauth", False)
             zenodo.disconnect(request.user, actor)
-            messages.success(request, "Zenodo connection removed. Revoke the token at zenodo.org.")
+            if was_oauth:
+                messages.success(
+                    request,
+                    "Zenodo disconnected and the stored tokens deleted. To end Zenodo's side too, "
+                    "remove HFX Submit under Authorized applications on Zenodo.",
+                )
+            else:
+                messages.success(
+                    request, "Zenodo connection removed. Revoke the token at zenodo.org."
+                )
         else:
             try:
                 zenodo.connect(request.user, actor, request.POST.get("token", ""))
@@ -153,5 +163,6 @@ def _zenodo_context(request):
     return {
         "zenodo": zenodo.status(request.user),
         "target": target,
+        "oauth_available": zenodo.oauth_available(),
         "token_url": f"https://{host}/account/settings/applications/",
     }

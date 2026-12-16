@@ -182,9 +182,14 @@ def test_connect_encrypts_defaults_to_sandbox_and_audits_without_the_token(owner
     conn = connections.connect(owner, researcher(owner), f"  {TOKEN} ")
     assert conn.target == "sandbox" and conn.key_id == "k1"
     assert TOKEN.encode() not in bytes(conn.ciphertext)
-    assert connections.status(owner) == {"connected": True, "target": "sandbox", "valid": True}
+    assert connections.status(owner) == {
+        "connected": True, "target": "sandbox", "valid": True, "method": "token",
+        "oauth": False, "expires_at": None, "scope": "",
+    }  # fmt: skip
     event = AccountAuditEvent.objects.get(action="credential_connected")
-    assert event.details == {"provider": "zenodo", "key_id": "k1", "target": "sandbox"}
+    assert event.details == {
+        "provider": "zenodo", "key_id": "k1", "target": "sandbox", "method": "token"
+    }  # fmt: skip
 
 
 def test_target_comes_from_settings_and_must_be_known(owner, settings):
@@ -269,7 +274,9 @@ def test_token_never_reaches_progress_errors_or_audit(owner):
          str(list(AccountAuditEvent.objects.values()))]
     )  # fmt: skip
     assert TOKEN not in dump
-    assert connections.status(owner).keys() == {"connected", "target", "valid"}
+    assert connections.status(owner).keys() == {
+        "connected", "target", "valid", "method", "oauth", "expires_at", "scope"
+    }  # fmt: skip
 
 
 @pytest.mark.parametrize("missing", ["authorization", "approval", "fingerprint"])
