@@ -31,8 +31,16 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
 fi
 
 git fetch --tags --quiet origin
-target="$(git rev-parse --verify --quiet "$ref^{commit}" || git rev-parse --verify "origin/$ref^{commit}")"
+# A branch name means the branch as it is on GitHub now. The server's own local branch (for
+# example the `main` left by the first clone) is never updated by fetch, so it is not used.
+# Tags and commit SHAs fall through to a plain lookup.
+if git rev-parse --verify --quiet "origin/$ref^{commit}" >/dev/null; then
+  target="$(git rev-parse --verify "origin/$ref^{commit}")"
+else
+  target="$(git rev-parse --verify "$ref^{commit}")"
+fi
 version="$(git rev-parse --short=12 "$target")"
+echo "deploying $ref = $version: $(git log -1 --format=%s "$target")"
 
 mkdir -p .deploy
 current="$(git rev-parse --short=12 HEAD)"
@@ -40,7 +48,7 @@ if docker image inspect "hfx-submit:$current" >/dev/null 2>&1; then
   echo "$current" >.deploy/previous
 fi
 
-if docker compose ps --status running -q db | grep -q .; then
+if [ -n "$(docker compose ps --status running -q db)" ]; then
   BACKUP_LABEL="predeploy-$version" deploy/backup.sh
 else
   echo "db is not running; no pre-deploy dump (first deploy)"
